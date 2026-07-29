@@ -1,0 +1,60 @@
+import express from "express";
+import { protect, authorizeRoles } from "../middleware/auth.middleware.js";
+import {
+  registerStudent,
+  getDashboardStats,
+  getSeatLayout,
+  getExpiringMemberships,
+  renewMembership,
+  checkInStudent,
+  checkOutStudent,
+  getAllStudents,
+  getStudentById,
+  deleteStudent,
+  resetStudentPassword,
+  registerStaff,
+  getAllStaff,
+  getAllShifts,
+  createShift,
+  updateShift,
+  deleteShift,
+} from "../controllers/admin.controller.js";
+import { updateContent, addNotice, deleteNotice } from "../controllers/content.controller.js";
+import { getSettings, updateTotalSeats, updateWifiSettings } from "../controllers/settings.controller.js";
+
+const router = express.Router();
+
+// Every route here is admin-only
+router.use(protect, authorizeRoles("admin"));
+
+router.get("/dashboard-stats", getDashboardStats);
+router.get("/students", getAllStudents);
+router.get("/students/:studentId", getStudentById);
+router.delete("/students/:studentId", deleteStudent);
+router.post("/students/:studentId/reset-password", resetStudentPassword);
+router.post("/students/register", registerStudent);
+router.get("/seats", getSeatLayout);
+router.get("/shifts", getAllShifts);
+router.post("/shifts", createShift);
+router.put("/shifts/:shiftId", updateShift);
+router.delete("/shifts/:shiftId", deleteShift);
+router.get("/memberships/expiring", getExpiringMemberships);
+router.post("/memberships/:membershipId/renew", renewMembership);
+router.post("/attendance/check-in/:studentId", checkInStudent);
+router.post("/attendance/check-out/:studentId", checkOutStudent);
+
+// Homepage content management (name, tagline, features, gallery, notices)
+router.put("/content", updateContent);
+router.post("/content/notices", addNotice);
+router.delete("/content/notices/:noticeId", deleteNotice);
+
+// Library-wide settings (currently: total seat capacity, wifi)
+router.get("/settings", getSettings);
+router.put("/settings/seats", updateTotalSeats);
+router.put("/settings/wifi", updateWifiSettings);
+
+// Staff account management
+router.post("/staff/register", registerStaff);
+router.get("/staff", getAllStaff);
+
+export default router;

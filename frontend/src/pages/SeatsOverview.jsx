@@ -1,0 +1,175 @@
+import { useEffect, useState } from "react";
+import toast from "react-hot-toast";
+import axiosInstance from "../utils/axiosInstance";
+import Navbar from "../components/Navbar";
+
+const SeatsOverview = () => {
+  const [seats, setSeats] = useState([]);
+  const [shifts, setShifts] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [shiftFilter, setShiftFilter] = useState("");
+  const [onlyAvailable, setOnlyAvailable] = useState(false);
+
+  const [settings, setSettings] = useState(null);
+  const [newCapacity, setNewCapacity] = useState("");
+  const [savingCapacity, setSavingCapacity] = useState(false);
+
+  const fetchSeats = async () => {
+    setLoading(true);
+    try {
+      const params = {};
+      if (shiftFilter) params.shiftId = shiftFilter;
+      if (onlyAvailable) params.onlyAvailable = "true";
+      const { data } = await axiosInstance.get("/admin/seats", { params });
+      setSeats(data.data);
+    } catch (err) {
+      toast.error("Failed to load seats");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const fetchShifts = async () => {
+    try {
+      const { data } = await axiosInstance.get("/admin/shifts");
+      setShifts(data.data.filter((s) => s.isActive));
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const fetchSettings = async () => {
+    try {
+      const { data } = await axiosInstance.get("/admin/settings");
+      setSettings(data.data);
+      setNewCapacity(data.data.totalSeats);
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  useEffect(() => {
+    fetchShifts();
+    fetchSettings();
+  }, []);
+
+  useEffect(() => {
+    fetchSeats();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shiftFilter, onlyAvailable]);
+
+  const handleUpdateCapacity = async (e) => {
+    e.preventDefault();
+    setSavingCapacity(true);
+    try {
+      const { data } = await axiosInstance.put("/admin/settings/seats", {
+        totalSeats: Number(newCapacity),
+      });
+      setSettings(data.data);
+      toast.success("Seat capacity updated");
+      fetchSeats();
+    } catch (err) {
+      toast.error(err.response?.data?.message || "Failed to update capacity");
+    } finally {
+      setSavingCapacity(false);
+    }
+  };
+
+  const seatColor = (seat) => {
+    if (seat.isBlocked) return "bg-gray-300 text-gray-600";
+    if (seat.occupiedShifts.length === 0) return "bg-green-100 text-green-800 border-green-300";
+    if (seat.isFullyOccupied) return "bg-red-100 text-red-800 border-red-300";
+    return "bg-yellow-100 text-yellow-800 border-yellow-300"; // partially occupied (some shifts free)
+  };
+
+  return (
+    <div className="min-h-screen bg-gray-50">
+      <Navbar />
+      <div className="mx-auto max-w-6xl p-6">
+        <h2 className="mb-6 text-xl font-semibold">Seats Overview</h2>
+
+        {/* Seat capacity setting */}
+        <div className="mb-6 rounded-xl bg-white p-5 shadow-sm">
+          <h3 className="mb-3 font-semibold">Seat Capacity</h3>
+          <p className="mb-3 text-sm text-gray-500">
+            Current: <strong>{settings?.actualSeatCount ?? "-"}</strong> seats
+          </p>
+          <form onSubmit={handleUpdateCapacity} className="flex gap-3">
+            <input
+              type="number"
+              min="1"
+              value={newCapacity}
+              onChange={(e) => setNewCapacity(e.target.value)}
+              className="w-40 rounded-md border border-gray-300 px-3 py-2 text-sm"
+            />
+            <button
+              type="submit"
+              disabled={savingCapacity}
+              className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-60"
+            >
+              {savingCapacity ? "Updating..." : "Update Capacity"}
+            </button>
+          </form>
+          <p className="mt-2 text-xs text-gray-400">
+            Increasing adds new empty seats. Decreasing only works if the removed seat numbers aren't currently occupied.
+          </p>
+        </div>
+
+        {/* Filters */}
+        <div className="mb-4 flex flex-wrap items-center gap-3">
+          <select
+            value={shiftFilter}
+            onChange={(e) => setShiftFilter(e.target.value)}
+            className="rounded-md border border-gray-300 px-3 py-2 text-sm"
+          >
+            <option value="">All Shifts</option>
+            {shifts.map((s) => (
+              <option key={s._id} value={s._id}>
+                {s.name}
+              </option>
+            ))}
+          </select>
+          <label className="flex items-center gap-2 text-sm text-gray-700">
+            <input
+              type="checkbox"
+              checked={onlyAvailable}
+              onChange={(e) => setOnlyAvailable(e.target.checked)}
+              className="accent-primary"
+            />
+            Show only fully available seats
+          </label>
+
+          {/* Legend */}
+          <div className="ml-auto flex gap-4 text-xs text-gray-500">
+            <span className="flex items-center gap-1"><span className="h-3 w-3 rounded bg-green-100 border border-green-300"></span>Free</span>
+            <span className="flex items-center gap-1"><span className="h-3 w-3 rounded bg-yellow-100 border border-yellow-300"></span>Partially booked</span>
+            <span className="flex items-center gap-1"><span className="h-3 w-3 rounded bg-red-100 border border-red-300"></span>Fully booked</span>
+            <span className="flex items-center gap-1"><span className="h-3 w-3 rounded bg-gray-300"></span>Blocked</span>
+          </div>
+        </div>
+
+        {/* Seat grid */}
+        {loading ? (
+          <p className="text-gray-500">Loading...</p>
+        ) : seats.length === 0 ? (
+          <p className="text-gray-500">No seats match this filter.</p>
+        ) : (
+          <div className="grid grid-cols-5 gap-3 sm:grid-cols-8 md:grid-cols-10">
+            {seats.map((seat) => (
+              <div
+                key={seat.seatNumber}
+                title={seat.occupiedShifts.map((o) => `${o.shiftName}: ${o.studentName}`).join("\n") || "Available"}
+                className={`flex flex-col items-center justify-center rounded-md border p-2 text-xs font-medium ${seatColor(seat)}`}
+              >
+                <span className="text-sm font-bold">#{seat.seatNumber}</span>
+                <span>{seat.occupiedShifts.length} booked</span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+export default SeatsOverview;
