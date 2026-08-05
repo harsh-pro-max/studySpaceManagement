@@ -7,6 +7,7 @@ const Home = () => {
   const [content, setContent] = useState(null);
   const [leaderboard, setLeaderboard] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [slide, setSlide] = useState(0);
   const { user, isAuthenticated, isCheckingAuth } = useSelector((state) => state.auth);
 
   useEffect(() => {
@@ -27,22 +28,35 @@ const Home = () => {
     fetchContent();
   }, []);
 
+  const galleryImages = content?.galleryImages || [];
+
+  // Auto-advance gallery slideshow
+  useEffect(() => {
+    if (galleryImages.length <= 1) return;
+    const interval = setInterval(() => {
+      setSlide((prev) => (prev + 1) % galleryImages.length);
+    }, 4000);
+    return () => clearInterval(interval);
+  }, [galleryImages.length]);
+
   if (loading || isCheckingAuth) {
     return <div className="flex min-h-screen items-center justify-center">Loading...</div>;
   }
 
   const dashboardPath = user?.role === "admin" ? "/admin/dashboard" : "/student/dashboard";
+  const features = content?.features || [];
+  const notices = content?.notices || [];
+  const about = content?.aboutText || "";
+  const libraryName = content?.libraryName || "Study Space";
+  const tagline = content?.tagline || "A quiet, affordable place to study — with Wi-Fi and a seat that's yours.";
 
   return (
     <div className="min-h-screen bg-gray-50">
       {/* Header */}
       <header className="flex items-center justify-between bg-white px-6 py-4 shadow-sm">
-        <h1 className="text-lg font-semibold text-primary">
-          📚 {content?.libraryName || "Study Space"}
-        </h1>
+        <h1 className="text-lg font-semibold text-primary">📚 {libraryName}</h1>
 
         {isAuthenticated ? (
-          // Already logged in — show role-relevant navigation instead of login buttons
           <div className="flex items-center gap-3">
             <span className="text-sm text-gray-600">
               Welcome, {user?.firstName} ({user?.role})
@@ -55,7 +69,6 @@ const Home = () => {
             </Link>
           </div>
         ) : (
-          // Logged out — show login entry points
           <div className="flex gap-3">
             <Link
               to="/login"
@@ -75,13 +88,13 @@ const Home = () => {
 
       {/* Hero */}
       <section className="bg-gradient-to-br from-primary to-blue-700 px-6 py-16 text-center text-white">
-        <h2 className="text-3xl font-bold md:text-4xl">{content?.libraryName}</h2>
-        <p className="mx-auto mt-3 max-w-xl text-blue-100">{content?.tagline}</p>
+        <h2 className="text-3xl font-bold md:text-4xl">{libraryName}</h2>
+        <p className="mx-auto mt-3 max-w-xl text-blue-100">{tagline}</p>
       </section>
 
-      <div className="mx-auto max-w-5xl px-6 py-12">
-        {/* Leaderboard — daily & monthly study challenge */}
-        {content?.showLeaderboard && leaderboard && (leaderboard.dailyTop?.length > 0 || leaderboard.monthlyTop?.length > 0) && (
+      {/* Leaderboard (only if enabled and has data) */}
+      {content?.showLeaderboard && leaderboard && (leaderboard.dailyTop?.length > 0 || leaderboard.monthlyTop?.length > 0) && (
+        <div className="mx-auto max-w-5xl px-6 pt-12">
           <section className="mb-10 grid grid-cols-1 gap-4 md:grid-cols-2">
             <div className="rounded-xl bg-white p-5 shadow-sm">
               <h3 className="mb-3 font-semibold">🔥 Today's Top Studiers</h3>
@@ -114,67 +127,99 @@ const Home = () => {
               )}
             </div>
           </section>
-        )}
+        </div>
+      )}
 
-        {/* Notices */}
-        {content?.notices?.length > 0 && (
+      {/* Notices (only if there are notices) */}
+      {notices.length > 0 && (
+        <div className="mx-auto max-w-5xl px-6">
           <section className="mb-10 rounded-xl bg-yellow-50 p-5">
             <h3 className="mb-3 font-semibold text-yellow-800">📢 Notices</h3>
             <ul className="space-y-2">
-              {content.notices.map((n) => (
+              {notices.map((n) => (
                 <li key={n._id} className="text-sm text-yellow-900">
                   • {n.message}
                 </li>
               ))}
             </ul>
           </section>
-        )}
+        </div>
+      )}
 
-        {/* About */}
-        {content?.aboutText && (
+      {/* About (only if there is text) */}
+      {about && (
+        <div className="mx-auto max-w-5xl px-6">
           <section className="mb-10">
             <h3 className="mb-2 text-xl font-semibold">About Us</h3>
-            <p className="text-gray-600">{content.aboutText}</p>
+            <p className="text-gray-600">{about}</p>
           </section>
-        )}
+        </div>
+      )}
 
-        {/* Features */}
-        {content?.features?.length > 0 && (
+      {/* Features (only if there are features) */}
+      {features.length > 0 && (
+        <div className="mx-auto max-w-5xl px-6">
           <section className="mb-10">
             <h3 className="mb-4 text-xl font-semibold">What We Offer</h3>
             <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
-              {content.features.map((f, i) => (
+              {features.map((f, i) => (
                 <div key={i} className="rounded-lg bg-white p-4 text-center text-sm shadow-sm">
                   {f}
                 </div>
               ))}
             </div>
           </section>
-        )}
+        </div>
+      )}
 
-        {/* Gallery */}
-        {content?.galleryImages?.length > 0 && (
+      {/* Gallery — centered with 80% width */}
+        {galleryImages.length > 0 && (
           <section className="mb-10">
-            <h3 className="mb-4 text-xl font-semibold">Gallery</h3>
-            <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
-              {content.galleryImages.map((url, i) => (
-                <img
-                  key={i}
-                  src={url}
-                  alt={`Library ${i + 1}`}
-                  className="h-40 w-full rounded-lg object-cover"
-                />
-              ))}
+            <h3 className="mb-4 text-center text-xl font-semibold">Gallery</h3>
+            <div className="mx-auto w-4/5 overflow-hidden rounded-lg shadow-lg">
+              <div className="relative h-[420px] w-full">
+                {galleryImages.map((url, i) => (
+                  <img
+                    key={i}
+                    src={url}
+                    alt={`Library ${i + 1}`}
+                    className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-1000 ease-in-out ${
+                      i === slide ? "opacity-100" : "opacity-0"
+                    }`}
+                  />
+                ))}
+                <div className="absolute inset-0 bg-gradient-to-t from-black/40 to-transparent" />
+                {galleryImages.length > 1 && (
+                  <div className="absolute bottom-4 left-1/2 flex -translate-x-1/2 gap-2">
+                    {galleryImages.map((_, i) => (
+                      <button
+                        key={i}
+                        onClick={() => setSlide(i)}
+                        className={`h-2 w-2 rounded-full transition ${
+                          i === slide ? "bg-white" : "bg-white/50"
+                        }`}
+                        aria-label={`Go to slide ${i + 1}`}
+                      />
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
           </section>
         )}
 
-        {/* Contact */}
-        <section className="rounded-xl bg-white p-5 text-sm text-gray-600 shadow-sm">
-          <p>📍 {content?.contactAddress}</p>
-          {content?.contactPhone && <p className="mt-1">📞 {content.contactPhone}</p>}
-        </section>
-      </div>
+      {/* Contact (show only if at least one contact detail exists) */}
+      {(content?.contactAddress || content?.contactPhone) && (
+        <div className="mx-auto max-w-5xl px-6 pb-16">
+          <section>
+            <h3 className="mb-4 text-xl font-semibold">Contact Us</h3>
+            <div className="rounded-xl bg-white p-5 text-sm text-gray-600 shadow-sm">
+              {content?.contactAddress && <p>📍 {content.contactAddress}</p>}
+              {content?.contactPhone && <p className="mt-1">📞 {content.contactPhone}</p>}
+            </div>
+          </section>
+        </div>
+      )}
     </div>
   );
 };

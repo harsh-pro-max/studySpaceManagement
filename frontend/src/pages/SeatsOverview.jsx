@@ -14,6 +14,9 @@ const SeatsOverview = () => {
   const [newCapacity, setNewCapacity] = useState("");
   const [savingCapacity, setSavingCapacity] = useState(false);
 
+  // Which seat's info panel is currently open
+  const [selectedSeat, setSelectedSeat] = useState(null);
+
   const fetchSeats = async () => {
     setLoading(true);
     try {
@@ -55,6 +58,7 @@ const SeatsOverview = () => {
 
   useEffect(() => {
     fetchSeats();
+    setSelectedSeat(null); // close any open panel when the filter changes
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shiftFilter, onlyAvailable]);
 
@@ -80,6 +84,19 @@ const SeatsOverview = () => {
     if (seat.occupiedShifts.length === 0) return "bg-green-100 text-green-800 border-green-300";
     if (seat.isFullyOccupied) return "bg-red-100 text-red-800 border-red-300";
     return "bg-yellow-100 text-yellow-800 border-yellow-300"; // partially occupied (some shifts free)
+  };
+
+  // Builds a per-shift status list for the selected seat: who (if anyone) holds each shift
+  const shiftStatusForSeat = (seat) => {
+    if (!seat) return [];
+    return shifts.map((shift) => {
+      const occupied = seat.occupiedShifts.find((o) => o.shiftId === shift._id);
+      return {
+        shiftName: shift.name,
+        isFree: !occupied,
+        studentName: occupied?.studentName || null,
+      };
+    });
   };
 
   return (
@@ -148,6 +165,42 @@ const SeatsOverview = () => {
           </div>
         </div>
 
+        {/* Seat info panel — opens when a seat is clicked */}
+        {selectedSeat && (
+          <div className="mb-4 rounded-xl border border-primary/30 bg-white p-5 shadow-sm">
+            <div className="mb-3 flex items-center justify-between">
+              <h3 className="font-semibold">Seat #{selectedSeat.seatNumber} — Shift Details</h3>
+              <button
+                onClick={() => setSelectedSeat(null)}
+                className="text-sm text-gray-400 hover:text-gray-600"
+              >
+                ✕ Close
+              </button>
+            </div>
+            {selectedSeat.isBlocked ? (
+              <p className="text-sm text-gray-500">This seat is currently blocked for maintenance.</p>
+            ) : (
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {shiftStatusForSeat(selectedSeat).map((s, i) => (
+                  <div
+                    key={i}
+                    className={`flex items-center justify-between rounded-md border px-3 py-2 text-sm ${
+                      s.isFree ? "border-green-200 bg-green-50" : "border-red-200 bg-red-50"
+                    }`}
+                  >
+                    <span className="font-medium text-gray-700">{s.shiftName}</span>
+                    {s.isFree ? (
+                      <span className="text-green-700">Free</span>
+                    ) : (
+                      <span className="text-red-700">{s.studentName || "Occupied"}</span>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
         {/* Seat grid */}
         {loading ? (
           <p className="text-gray-500">Loading...</p>
@@ -156,14 +209,19 @@ const SeatsOverview = () => {
         ) : (
           <div className="grid grid-cols-5 gap-3 sm:grid-cols-8 md:grid-cols-10">
             {seats.map((seat) => (
-              <div
+              <button
                 key={seat.seatNumber}
-                title={seat.occupiedShifts.map((o) => `${o.shiftName}: ${o.studentName}`).join("\n") || "Available"}
-                className={`flex flex-col items-center justify-center rounded-md border p-2 text-xs font-medium ${seatColor(seat)}`}
+                onClick={() => setSelectedSeat(seat)}
+                title={
+                  seat.occupiedShifts.map((o) => `${o.shiftName}: ${o.studentName}`).join("\n") || "Available"
+                }
+                className={`flex flex-col items-center justify-center rounded-md border p-2 text-xs font-medium transition hover:ring-2 hover:ring-primary ${
+                  selectedSeat?.seatNumber === seat.seatNumber ? "ring-2 ring-primary" : ""
+                } ${seatColor(seat)}`}
               >
                 <span className="text-sm font-bold">#{seat.seatNumber}</span>
                 <span>{seat.occupiedShifts.length} booked</span>
-              </div>
+              </button>
             ))}
           </div>
         )}

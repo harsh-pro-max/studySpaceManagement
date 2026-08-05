@@ -1,5 +1,6 @@
 import express from "express";
 import { protect, authorizeRoles } from "../middleware/auth.middleware.js";
+import { validateBody, admissionSchema } from "../middleware/admission.validator.js";
 import {
   registerStudent,
   getDashboardStats,
@@ -32,7 +33,7 @@ router.get("/students", getAllStudents);
 router.get("/students/:studentId", getStudentById);
 router.delete("/students/:studentId", deleteStudent);
 router.post("/students/:studentId/reset-password", resetStudentPassword);
-router.post("/students/register", registerStudent);
+router.post("/students/register", validateBody(admissionSchema), registerStudent);
 router.get("/seats", getSeatLayout);
 router.get("/shifts", getAllShifts);
 router.post("/shifts", createShift);
