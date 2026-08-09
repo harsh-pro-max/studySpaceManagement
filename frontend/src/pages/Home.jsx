@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useSelector } from "react-redux";
 import axiosInstance from "../utils/axiosInstance";
+import Footer from "../components/Footer";
 
 const Home = () => {
   const [content, setContent] = useState(null);
@@ -178,10 +179,10 @@ const Home = () => {
             <h3 className="mb-4 text-center text-xl font-semibold">Gallery</h3>
             <div className="mx-auto w-4/5 overflow-hidden rounded-lg shadow-lg">
               <div className="relative h-[420px] w-full">
-                {galleryImages.map((url, i) => (
+                {galleryImages.map((image, i) => (
                   <img
-                    key={i}
-                    src={url}
+                    key={image._id || i}
+                    src={image.url}
                     alt={`Library ${i + 1}`}
                     className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-1000 ease-in-out ${
                       i === slide ? "opacity-100" : "opacity-0"
@@ -220,6 +221,7 @@ const Home = () => {
           </section>
         </div>
       )}
+       <Footer />
     </div>
   );
 };

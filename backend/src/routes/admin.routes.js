@@ -20,8 +20,15 @@ import {
   updateShift,
   deleteShift,
 } from "../controllers/admin.controller.js";
-import { updateContent, addNotice, deleteNotice } from "../controllers/content.controller.js";
+import {
+  updateContent,
+  addNotice,
+  deleteNotice,
+  uploadGalleryImage,
+  deleteGalleryImage,
+} from "../controllers/content.controller.js";
 import { getSettings, updateTotalSeats, updateWifiSettings } from "../controllers/settings.controller.js";
+import upload from "../middleware/upload.middleware.js";
 
 const router = express.Router();
 
@@ -48,6 +55,8 @@ router.post("/attendance/check-out/:studentId", checkOutStudent);
 router.put("/content", updateContent);
 router.post("/content/notices", addNotice);
 router.delete("/content/notices/:noticeId", deleteNotice);
+router.post("/content/gallery", upload.single("image"), uploadGalleryImage);
+router.delete("/content/gallery/:imageId", deleteGalleryImage);
 
 // Library-wide settings (currently: total seat capacity, wifi)
 router.get("/settings", getSettings);

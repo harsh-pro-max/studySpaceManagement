@@ -9,7 +9,8 @@ const ManageHome = () => {
   const [saving, setSaving] = useState(false);
   const [newNotice, setNewNotice] = useState("");
   const [newFeature, setNewFeature] = useState("");
-  const [newImageUrl, setNewImageUrl] = useState("");
+  const [uploading, setUploading] = useState(false);
+  const [deletingImageId, setDeletingImageId] = useState(null);
 
   const fetchContent = async () => {
     try {
@@ -89,25 +90,52 @@ const ManageHome = () => {
     }
   };
 
-  const handleAddImage = async () => {
-    if (!newImageUrl.trim()) return;
-    const updatedImages = [...(content.galleryImages || []), newImageUrl];
+  const MAX_IMAGE_SIZE_MB = 5;
+  const ALLOWED_TYPES = ["image/jpeg", "image/jpg", "image/png", "image/webp"];
+
+  const handleImageFileSelected = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = ""; // allow re-selecting the same file later
+    if (!file) return;
+
+    if (!ALLOWED_TYPES.includes(file.type)) {
+      toast.error("Only JPG, PNG, or WEBP images are allowed");
+      return;
+    }
+    if (file.size > MAX_IMAGE_SIZE_MB * 1024 * 1024) {
+      toast.error(`Image must be under ${MAX_IMAGE_SIZE_MB}MB`);
+      return;
+    }
+
+    const formData = new FormData();
+    formData.append("image", file);
+
+    setUploading(true);
     try {
-      const { data } = await axiosInstance.put("/admin/content", { galleryImages: updatedImages });
+      // IMPORTANT: override the instance's default JSON Content-Type here —
+      // setting it to undefined lets the browser attach the correct
+      // multipart/form-data header with boundary itself.
+      const { data } = await axiosInstance.post("/admin/content/gallery", formData, {
+        headers: { "Content-Type": undefined },
+      });
       setContent(data.data);
-      setNewImageUrl("");
+      toast.success("Image uploaded");
     } catch (err) {
-      toast.error("Failed to add image");
+      toast.error(err.response?.data?.message || "Upload failed");
+    } finally {
+      setUploading(false);
     }
   };
 
-  const handleRemoveImage = async (index) => {
-    const updatedImages = content.galleryImages.filter((_, i) => i !== index);
+  const handleRemoveImage = async (imageId) => {
+    setDeletingImageId(imageId);
     try {
-      const { data } = await axiosInstance.put("/admin/content", { galleryImages: updatedImages });
+      const { data } = await axiosInstance.delete(`/admin/content/gallery/${imageId}`);
       setContent(data.data);
     } catch (err) {
-      toast.error("Failed to remove image");
+      toast.error(err.response?.data?.message || "Failed to remove image");
+    } finally {
+      setDeletingImageId(null);
     }
   };
 
@@ -229,30 +257,36 @@ const ManageHome = () => {
 
         {/* Gallery */}
         <div className="rounded-xl bg-white p-5 shadow-sm">
-          <h3 className="mb-4 font-semibold">🖼️ Gallery (image URLs)</h3>
-          <div className="mb-3 flex gap-2">
-            <input
-              value={newImageUrl}
-              onChange={(e) => setNewImageUrl(e.target.value)}
-              placeholder="https://..."
-              className="flex-1 rounded-md border border-gray-300 px-3 py-2"
-            />
-            <button
-              onClick={handleAddImage}
-              className="rounded-md bg-primary px-4 py-2 text-sm text-white hover:bg-blue-700"
+          <h3 className="mb-4 font-semibold">🖼️ Gallery</h3>
+          <div className="mb-4">
+            <label
+              htmlFor="gallery-upload"
+              className={`inline-flex cursor-pointer items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 ${
+                uploading ? "pointer-events-none opacity-60" : ""
+              }`}
             >
-              Add
-            </button>
+              {uploading ? "Uploading..." : "+ Upload Image"}
+            </label>
+            <input
+              id="gallery-upload"
+              type="file"
+              accept="image/jpeg,image/jpg,image/png,image/webp"
+              onChange={handleImageFileSelected}
+              disabled={uploading}
+              className="hidden"
+            />
+            <p className="mt-2 text-xs text-gray-500">JPG, PNG, or WEBP · up to 5MB</p>
           </div>
           <div className="grid grid-cols-3 gap-3">
-            {content.galleryImages?.map((url, i) => (
-              <div key={i} className="relative">
-                <img src={url} alt="" className="h-24 w-full rounded-md object-cover" />
+            {content.galleryImages?.map((img) => (
+              <div key={img._id} className="relative">
+                <img src={img.url} alt="" className="h-24 w-full rounded-md object-cover" />
                 <button
-                  onClick={() => handleRemoveImage(i)}
-                  className="absolute right-1 top-1 rounded-full bg-white px-1.5 text-xs text-red-500 shadow"
+                  onClick={() => handleRemoveImage(img._id)}
+                  disabled={deletingImageId === img._id}
+                  className="absolute right-1 top-1 rounded-full bg-white px-1.5 text-xs text-red-500 shadow disabled:opacity-50"
                 >
-                  ✕
+                  {deletingImageId === img._id ? "…" : "✕"}
                 </button>
               </div>
             ))}

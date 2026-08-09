@@ -24,7 +24,12 @@ const contentSchema = new mongoose.Schema(
       default: "",
     },
     features: [{ type: String }], // e.g. "24x7 Wi-Fi", "100 seats", "AC Hall"
-    galleryImages: [{ type: String }], // image URLs (admin pastes links for now)
+    galleryImages: [
+      {
+        url: { type: String, required: true }, // secure_url returned by Cloudinary
+        publicId: { type: String, required: true }, // needed to delete the image from Cloudinary later
+      },
+    ],
     notices: [noticeSchema],
     showLeaderboard: {
       type: Boolean,

@@ -5,7 +5,9 @@ const errorMiddleware = (err, req, res, next) => {
   let error = err;
 
   if (!(error instanceof ApiError)) {
-    const statusCode = error.statusCode || 500;
+    // Multer errors (e.g. file too large, unexpected field) are client mistakes → 400, not 500
+    const isMulterError = error?.name === "MulterError";
+    const statusCode = error.statusCode || (isMulterError ? 400 : 500);
     const message = error.message || "Internal Server Error";
     error = new ApiError(statusCode, message, error.errors || []);
   }
