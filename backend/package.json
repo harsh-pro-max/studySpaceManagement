@@ -1,13 +1,14 @@
 {
   "name": "library-management-backend",
-  "version": "1.0.0",
+  "version": "1.2.0",
   "description": "Backend for Library Space Management System (Bhabhua)",
   "main": "src/index.js",
   "type": "module",
   "scripts": {
     "dev": "nodemon src/index.js",
     "start": "node src/index.js",
-    "seed": "node src/seed/seedSeatsShifts.js"
+    "seed": "node src/seed/seedSeatsShifts.js",
+    "build": "cd ../frontend && npm install && npm run build"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
