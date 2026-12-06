@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import toast from "react-hot-toast";
 import axiosInstance from "../utils/axiosInstance";
+import { fetchShareInfo, buildCredentialsMessage, buildWhatsappLink } from "../utils/whatsappMessage";
 import Navbar from "../components/Navbar";
 
 const StudentDetail = () => {
@@ -12,6 +13,8 @@ const StudentDetail = () => {
   const [resetting, setResetting] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [newCredentials, setNewCredentials] = useState(null);
+  // Wi-Fi details + library name used in the WhatsApp message
+  const [shareInfo, setShareInfo] = useState({ libraryName: "Study Space", wifi: { ssid: "", password: "" } });
 
   const fetchDetail = async () => {
     setLoading(true);
@@ -29,6 +32,10 @@ const StudentDetail = () => {
     fetchDetail();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [studentId]);
+
+  useEffect(() => {
+    fetchShareInfo().then(setShareInfo);
+  }, []);
 
   const handleResetPassword = async () => {
     if (!window.confirm("Generate a new password for this student? The old one will stop working.")) return;
@@ -82,16 +89,43 @@ const StudentDetail = () => {
   const user = student.userId;
   const fullName = `${user?.firstName || ""} ${user?.lastName || ""}`.trim();
 
-  // Builds a WhatsApp share link with the digital-card summary pre-filled.
-  // Note: password is NOT included here since we don't store it in plain text after creation.
-  const whatsappMessage = encodeURIComponent(
-    `📚 Library Digital ID\n\nName: ${fullName}\nCard No: ${student.libraryCardNumber}\nSeat: ${
-      activeMembership?.seatNumber ?? "-"
-    }\nShift(s): ${activeMembership?.shifts?.map((s) => s.name).join(", ") || "-"}\nValid till: ${
-      activeMembership ? new Date(activeMembership.expiryDate).toLocaleDateString() : "-"
-    }`
-  );
-  const whatsappLink = `https://wa.me/91${user?.phone}?text=${whatsappMessage}`;
+  // Membership info shared by both WhatsApp messages below
+  const expired = typeof daysLeft === "number" && daysLeft < 0;
+  const messageBase = {
+    libraryName: shareInfo.libraryName,
+    wifi: shareInfo.wifi,
+    name: fullName,
+    phone: user?.phone,
+    cardNumber: student.libraryCardNumber,
+    seatNumber: activeMembership?.seatNumber,
+    shiftNames: activeMembership?.shifts?.map((s) => s.name) || [],
+    validTill: activeMembership?.expiryDate,
+    expired,
+  };
+
+  // Digital card "Share via WhatsApp": details + login link + Wi-Fi.
+  // The password is NOT included, because it is stored hashed and cannot be read back.
+  const cardMessage = buildCredentialsMessage({ ...messageBase, type: "card" });
+  const whatsappLink = buildWhatsappLink(user?.phone, cardMessage);
+
+  // After a password reset: same message, but with the new password
+  const credentialsMessage = newCredentials
+    ? buildCredentialsMessage({
+        ...messageBase,
+        type: "reset",
+        phone: newCredentials.phone,
+        password: newCredentials.password,
+      })
+    : "";
+
+  const handleCopyMessage = async () => {
+    try {
+      await navigator.clipboard.writeText(credentialsMessage);
+      toast.success("Message copied");
+    } catch (err) {
+      toast.error("Could not copy the message");
+    }
+  };
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -174,6 +208,35 @@ const StudentDetail = () => {
               <br />
               Phone: <strong>{newCredentials.phone}</strong> | Password:{" "}
               <strong>{newCredentials.password}</strong>
+              {shareInfo.wifi.ssid && (
+                <>
+                  <br />
+                  Wi-Fi: <strong>{shareInfo.wifi.ssid}</strong>
+                  {shareInfo.wifi.password && (
+                    <>
+                      {" "}
+                      | Wi-Fi password: <strong>{shareInfo.wifi.password}</strong>
+                    </>
+                  )}
+                </>
+              )}
+              <div className="mt-3 flex flex-wrap gap-3">
+                <a
+                  href={buildWhatsappLink(newCredentials.phone, credentialsMessage)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="rounded-md bg-green-600 px-4 py-2 text-sm font-semibold text-white hover:bg-green-700"
+                >
+                  📲 Send login + Wi-Fi on WhatsApp
+                </a>
+                <button
+                  type="button"
+                  onClick={handleCopyMessage}
+                  className="rounded-md border border-green-300 bg-white px-4 py-2 text-sm font-medium text-green-800 hover:bg-green-100"
+                >
+                  Copy message
+                </button>
+              </div>
             </div>
           )}
         </div>

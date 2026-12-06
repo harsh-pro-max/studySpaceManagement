@@ -81,15 +81,16 @@ export const registerStudent = asyncHandler(async (req, res) => {
     firstName,
     lastName,
     phone,
-    email, // optional — if provided, credentials are also emailed
+    email,
     parentName,
     parentPhone,
     address,
     education,
     seatNumber,
-    shiftIds, // array of Shift ObjectIds, 1 or 2
+    shiftIds,
     paymentMethod,
-    months, // how many 30-day cycles the student is paying for upfront (default 1)
+    months,
+    admissionDate, // optional — lets staff backdate an admission for old/paper records
   } = req.body;
 
   const monthsCount = Number(months) > 0 ? Number(months) : 1;
@@ -128,7 +129,7 @@ export const registerStudent = asyncHandler(async (req, res) => {
     firstName,
     lastName: lastName || "",
     phone,
-    email: email || undefined, // undefined so sparse unique index doesn't collide on empty strings
+    email: email || undefined,
     password: rawPassword,
     role: "student",
   });
@@ -145,9 +146,15 @@ export const registerStudent = asyncHandler(async (req, res) => {
     status: "active",
   });
 
-  // 6. Create Membership (validity = monthsCount x 30 days from today)
-  const startDate = new Date();
+  // 6. Create Membership (validity = monthsCount x 30 days from the admission date)
+  // If admissionDate isn't provided, defaults to today — this keeps normal (non-backdated)
+  // admissions behaving exactly as before.
+  const startDate = admissionDate ? new Date(admissionDate) : new Date();
   const expiryDate = new Date(startDate.getTime() + monthsCount * THIRTY_DAYS_MS);
+
+  // A backdated admission might already be expired by today — reflect that honestly
+  // instead of always marking it "active", so old records stay accurate.
+  const membershipStatus = expiryDate < new Date() ? "expired" : "active";
 
   const membership = await Membership.create({
     studentId: student._id,
@@ -157,7 +164,7 @@ export const registerStudent = asyncHandler(async (req, res) => {
     expiryDate,
     totalAmountPaid,
     paymentMethod: paymentMethod || "cash",
-    status: "active",
+    status: membershipStatus,
   });
 
   // 7. Create Transaction / receipt
@@ -188,8 +195,6 @@ export const registerStudent = asyncHandler(async (req, res) => {
         student,
         membership,
         transaction,
-        // IMPORTANT: send this back ONCE so admin can share via WhatsApp.
-        // We never store or return the raw password again after this.
         loginCredentials: { phone, password: rawPassword },
         emailResult,
       },

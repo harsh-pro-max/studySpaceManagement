@@ -1,9 +1,8 @@
 import { z } from "zod";
 import ApiError from "../utils/ApiError.js";
 
-// Same schema philosophy as the frontend — but this is the copy that actually
-// protects the database, since a request could reach the server without ever
-// going through the React form (e.g. via Postman or a malicious script).
+// Protects the database even if a request bypasses the React form entirely
+// (e.g. sent directly via Postman or a script).
 export const admissionSchema = z.object({
   firstName: z.string().trim().min(2, "First name must be at least 2 characters"),
   lastName: z.string().trim().optional().default(""),
@@ -27,6 +26,13 @@ export const admissionSchema = z.object({
   shiftIds: z.array(z.string().regex(/^[0-9a-fA-F]{24}$/, "Invalid shift ID")).min(1, "Select at least one shift"),
   months: z.coerce.number().int().min(1).max(12).default(1),
   paymentMethod: z.enum(["cash", "online"]).default("cash"),
+  admissionDate: z
+    .string()
+    .trim()
+    .optional()
+    .refine((val) => !val || new Date(val) <= new Date(), {
+      message: "Admission date cannot be in the future",
+    }),
 });
 
 // Generic middleware factory — validates req.body against any Zod schema
@@ -39,8 +45,6 @@ export const validateBody = (schema) => (req, res, next) => {
     throw new ApiError(400, firstIssue.message, result.error.issues);
   }
 
-  // Replace req.body with the parsed/sanitized data (trimmed strings,
-  // coerced numbers, defaults applied) so the controller can trust it fully.
   req.body = result.data;
   next();
 };

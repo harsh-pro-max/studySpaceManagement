@@ -2,11 +2,13 @@ import { useEffect, useState } from "react";
 import { z } from "zod";
 import toast from "react-hot-toast";
 import axiosInstance from "../utils/axiosInstance";
+import { fetchShareInfo, buildCredentialsMessage, buildWhatsappLink } from "../utils/whatsappMessage";
 import Navbar from "../components/Navbar";
 
+const todayStr = () => new Date().toISOString().slice(0, 10);
+
 // Same validation rules as the backend's admissionSchema — this copy exists purely
-// for fast, friendly feedback in the UI. The backend re-validates independently,
-// since this frontend check can always be bypassed by a determined user.
+// for fast, friendly feedback in the UI. The backend re-validates independently.
 const admissionSchema = z.object({
   firstName: z.string().trim().min(2, "First name must be at least 2 characters"),
   lastName: z.string().trim().optional(),
@@ -23,27 +25,41 @@ const admissionSchema = z.object({
   address: z.string().trim().optional(),
   seatNumber: z.coerce.number({ invalid_type_error: "Seat number is required" }).int().positive("Enter a valid seat number"),
   months: z.coerce.number().int().min(1).max(12),
+  admissionDate: z
+    .string()
+    .trim()
+    .optional()
+    .refine((val) => !val || new Date(val) <= new Date(), {
+      message: "Admission date cannot be in the future",
+    }),
+});
+
+const emptyForm = () => ({
+  firstName: "",
+  lastName: "",
+  phone: "",
+  email: "",
+  parentName: "",
+  parentPhone: "",
+  address: "",
+  education: "",
+  seatNumber: "",
+  paymentMethod: "cash",
+  months: 1,
+  admissionDate: todayStr(), // defaults to today — staff only needs to change it for backdated entries
 });
 
 const AddStudent = () => {
-  const [form, setForm] = useState({
-    firstName: "",
-    lastName: "",
-    phone: "",
-    email: "",
-    parentName: "",
-    parentPhone: "",
-    address: "",
-    education: "",
-    seatNumber: "",
-    paymentMethod: "cash",
-    months: 1,
-  });
+  const [form, setForm] = useState(emptyForm());
   const [errors, setErrors] = useState({});
   const [shifts, setShifts] = useState([]);
   const [selectedShiftIds, setSelectedShiftIds] = useState([]);
-  const [credentials, setCredentials] = useState(null);
   const [submitting, setSubmitting] = useState(false);
+
+  // Snapshot of the admitted student (so the WhatsApp message doesn't change if the form is edited afterwards)
+  const [admitted, setAdmitted] = useState(null);
+  // Wi-Fi details + library name used in the WhatsApp message
+  const [shareInfo, setShareInfo] = useState({ libraryName: "Study Space", wifi: { ssid: "", password: "" } });
 
   useEffect(() => {
     const fetchShifts = async () => {
@@ -55,11 +71,11 @@ const AddStudent = () => {
       }
     };
     fetchShifts();
+    fetchShareInfo().then(setShareInfo);
   }, []);
 
   const handleChange = (e) => {
     setForm({ ...form, [e.target.name]: e.target.value });
-    // Clear the field's error as soon as the user edits it
     if (errors[e.target.name]) {
       setErrors({ ...errors, [e.target.name]: undefined });
     }
@@ -107,18 +123,57 @@ const AddStudent = () => {
       };
       const { data } = await axiosInstance.post("/admin/students/register", payload);
       toast.success("Student admitted successfully!");
-      setCredentials(data.data.loginCredentials);
+
+      const creds = data.data.loginCredentials;
+      setAdmitted({
+        name: `${form.firstName} ${form.lastName}`.trim(),
+        phone: creds.phone,
+        password: creds.password,
+        cardNumber: data.data.student?.libraryCardNumber ?? data.data.libraryCardNumber,
+        seatNumber: form.seatNumber,
+        shiftNames: shifts.filter((s) => selectedShiftIds.includes(s._id)).map((s) => s.name),
+        months: Number(form.months),
+        amount: totalPrice,
+      });
+
       if (data.data.emailResult?.sent) {
         toast.success("Credentials also emailed to the student");
       }
       setErrors({});
+      window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (err) {
-      // ---------- LEVEL 2 feedback: server-side validation errors surface here ----------
       toast.error(err.response?.data?.message || "Admission failed");
     } finally {
       setSubmitting(false);
     }
   };
+
+  const handleAdmitAnother = () => {
+    setAdmitted(null);
+    setForm(emptyForm());
+    setSelectedShiftIds([]);
+    setErrors({});
+  };
+
+  const whatsappMessage = admitted
+    ? buildCredentialsMessage({
+        type: "admission",
+        libraryName: shareInfo.libraryName,
+        wifi: shareInfo.wifi,
+        ...admitted,
+      })
+    : "";
+
+  const handleCopyMessage = async () => {
+    try {
+      await navigator.clipboard.writeText(whatsappMessage);
+      toast.success("Message copied");
+    } catch (err) {
+      toast.error("Could not copy the message");
+    }
+  };
+
+  const isBackdated = form.admissionDate && form.admissionDate !== todayStr();
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -126,28 +181,100 @@ const AddStudent = () => {
       <div className="mx-auto max-w-2xl p-6">
         <h2 className="mb-6 text-xl font-semibold">New Student Admission</h2>
 
-        {credentials && (
-          <div className="mb-6 rounded-md bg-green-50 p-4 text-sm text-green-800">
-            ✅ Share these credentials with the student via WhatsApp:
-            <br />
-            Phone: <strong>{credentials.phone}</strong> | Password:{" "}
-            <strong>{credentials.password}</strong>
+        {admitted && (
+          <div className="mb-6 overflow-hidden rounded-xl border border-green-200 bg-green-50">
+            <div className="p-5">
+              <p className="font-semibold text-green-900">✅ {admitted.name} has been admitted</p>
+              <p className="mt-1 text-sm text-green-800">
+                Send the login and Wi-Fi details to the student on WhatsApp. The password is shown only now and
+                cannot be viewed again.
+              </p>
+
+              <div className="mt-4 grid gap-2 rounded-lg bg-white p-4 text-sm text-gray-700 sm:grid-cols-2">
+                <p>
+                  Login phone: <strong>{admitted.phone}</strong>
+                </p>
+                <p>
+                  Password: <strong>{admitted.password}</strong>
+                </p>
+                {shareInfo.wifi.ssid ? (
+                  <>
+                    <p>
+                      Wi-Fi name: <strong>{shareInfo.wifi.ssid}</strong>
+                    </p>
+                    <p>
+                      Wi-Fi password: <strong>{shareInfo.wifi.password || "-"}</strong>
+                    </p>
+                  </>
+                ) : (
+                  <p className="text-orange-600 sm:col-span-2">
+                    Wi-Fi details are not set yet — add them in Settings so they are included in the message.
+                  </p>
+                )}
+              </div>
+
+              <div className="mt-4 flex flex-wrap gap-3">
+                <a
+                  href={buildWhatsappLink(admitted.phone, whatsappMessage)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="rounded-md bg-green-600 px-4 py-2 text-sm font-semibold text-white hover:bg-green-700"
+                >
+                  📲 Send on WhatsApp
+                </a>
+                <button
+                  type="button"
+                  onClick={handleCopyMessage}
+                  className="rounded-md border border-green-300 bg-white px-4 py-2 text-sm font-medium text-green-800 hover:bg-green-100"
+                >
+                  Copy message
+                </button>
+                <button
+                  type="button"
+                  onClick={handleAdmitAnother}
+                  className="rounded-md px-4 py-2 text-sm font-medium text-green-900 hover:bg-green-100"
+                >
+                  Admit another student
+                </button>
+              </div>
+            </div>
           </div>
         )}
 
         <form onSubmit={handleSubmit} className="grid grid-cols-1 gap-4 rounded-xl bg-white p-6 shadow-sm md:grid-cols-2">
-          <Input label="First Name" name="firstName" value={form.firstName} onChange={handleChange} error={errors.firstName} />
+          <Input label="First Name" required name="firstName" value={form.firstName} onChange={handleChange} error={errors.firstName} />
           <Input label="Last Name" name="lastName" value={form.lastName} onChange={handleChange} error={errors.lastName} />
-          <Input label="Phone" name="phone" value={form.phone} onChange={handleChange} error={errors.phone} />
+          <Input label="Phone" required name="phone" value={form.phone} onChange={handleChange} error={errors.phone} />
           <Input label="Email (optional)" name="email" type="email" value={form.email} onChange={handleChange} error={errors.email} />
           <Input label="Parent Name" name="parentName" value={form.parentName} onChange={handleChange} error={errors.parentName} />
           <Input label="Parent Phone" name="parentPhone" value={form.parentPhone} onChange={handleChange} error={errors.parentPhone} />
           <Input label="Education" name="education" value={form.education} onChange={handleChange} error={errors.education} />
           <Input label="Address" name="address" value={form.address} onChange={handleChange} error={errors.address} />
-          <Input label="Seat Number" name="seatNumber" value={form.seatNumber} onChange={handleChange} error={errors.seatNumber} />
+          <Input label="Seat Number" required name="seatNumber" value={form.seatNumber} onChange={handleChange} error={errors.seatNumber} />
+
+          {/* Admission Date — lets staff backdate an entry when digitizing an old paper record */}
+          <div>
+            <Input
+              label="Admission Date"
+              required
+              name="admissionDate"
+              type="date"
+              max={todayStr()}
+              value={form.admissionDate}
+              onChange={handleChange}
+              error={errors.admissionDate}
+            />
+            {isBackdated && (
+              <p className="mt-1 text-xs text-orange-600">
+                ⓘ Backdated entry — membership will be calculated from this past date, not today.
+              </p>
+            )}
+          </div>
 
           <div className="col-span-full">
-            <label className="mb-2 block text-sm font-medium text-gray-700">Select Shift(s)</label>
+            <label className="mb-2 block text-sm font-medium text-gray-700">
+              Select Shift(s) <span className="text-red-500">*</span>
+            </label>
             {shifts.length === 0 ? (
               <p className="text-sm text-gray-500">
                 No shifts found — run <code>npm run seed</code> in backend first.
@@ -213,6 +340,9 @@ const AddStudent = () => {
           )}
 
           <div className="col-span-full">
+            <p className="mb-2 text-xs text-gray-400">
+              <span className="text-red-500">*</span> Required fields
+            </p>
             <button
               type="submit"
               disabled={submitting}
@@ -227,9 +357,11 @@ const AddStudent = () => {
   );
 };
 
-const Input = ({ label, error, ...props }) => (
+const Input = ({ label, error, required, ...props }) => (
   <div>
-    <label className="mb-1 block text-sm font-medium text-gray-700">{label}</label>
+    <label className="mb-1 block text-sm font-medium text-gray-700">
+      {label} {required && <span className="text-red-500">*</span>}
+    </label>
     <input
       {...props}
       className={`w-full rounded-md border px-3 py-2 focus:outline-none ${
