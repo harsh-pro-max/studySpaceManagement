@@ -65,7 +65,7 @@ export const buildCredentialsMessage = ({
 
   lines.push(
     "*Login details*",
-    `Website: ${window.location.origin}/login`,
+    `Website: ${window.location.origin}/`,
     `Phone: ${phone}`,
     password
       ? `Password: ${password}`
