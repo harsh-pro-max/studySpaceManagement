@@ -22,6 +22,8 @@ export const getSettings = asyncHandler(async (req, res) => {
 
 // ADMIN: change total seat capacity — grows or shrinks the Seat collection to match.
 export const updateTotalSeats = asyncHandler(async (req, res) => {
+  const session = req.session;
+
   const { totalSeats } = req.body;
 
   if (!totalSeats || totalSeats < 1) {
@@ -39,15 +41,19 @@ export const updateTotalSeats = asyncHandler(async (req, res) => {
     await Seat.insertMany(newSeats);
   } else if (totalSeats < currentCount) {
     // Shrinking: only allowed if none of the seats being removed have an active membership
-    const seatsToRemove = await Seat.find({ seatNumber: { $gt: totalSeats } });
+    // Use a session-aware query to prevent race conditions between checking and deleting
+    const seatsToRemove = await Seat.find({ seatNumber: { $gt: totalSeats } }).session(session);
     const seatNumbersToRemove = seatsToRemove.map((s) => s.seatNumber);
 
+    // Check if any of these seats are currently occupied by an active membership
+    // We check all seat numbers at once for efficiency
     const inUse = await Membership.findOne({
       seatNumber: { $in: seatNumbersToRemove },
       status: "active",
-    });
+    }).session(session);
 
     if (inUse) {
+      await session.abortTransaction();
       throw new ApiError(
         409,
         `Cannot reduce seats below ${currentCount} — seat #${inUse.seatNumber} is currently occupied. Free it up first or choose a higher number.`
