@@ -187,8 +187,17 @@ export const registerStudent = asyncHandler(async (req, res) => {
 });
 
 /**
+ * ADMIN: Get all shifts
+ */
+export const getAllShifts = asyncHandler(async (req, res) => {
+  const shifts = await Shift.find({ isActive: true });
+  return res.status(200).json(new ApiResponse(200, shifts, "Shifts fetched"));
+});
+/**
  * ADMIN: update an existing shift (e.g. change price with demand/season)
  */
+
+
 export const updateShift = asyncHandler(async (req, res) => {
   const { shiftId } = req.params;
   const { name, startTime, endTime, price, isActive } = req.body;
