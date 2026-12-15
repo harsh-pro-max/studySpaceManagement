@@ -19,6 +19,7 @@ const allowedOrigins = [
   process.env.CLIENT_URL,
   "http://localhost:5173",
   "https://study-space-3cca.onrender.com",
+  "https://citylibrarybhabua.cc.cd/",
 ].filter(Boolean);
 
 app.use(
