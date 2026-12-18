@@ -1,10 +1,19 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useSelector } from "react-redux";
 import axiosInstance from "../utils/axiosInstance";
 import Footer from "../components/Footer";
 
+const REQUEST_TIMEOUT_MS = 15000; // give up after 15s so the page never hangs forever
+
 /* ---------- Small helpers (design only, no data changes) ---------- */
+
+// Cloudinary can resize + compress on the fly. Adding f_auto,q_auto,w_xxx to the URL
+// makes big photos load much faster. Non-Cloudinary URLs are returned unchanged.
+const optimizeImage = (url, width = 1600) => {
+  if (!url || !url.includes("res.cloudinary.com") || !url.includes("/upload/")) return url;
+  return url.replace("/upload/", `/upload/f_auto,q_auto,w_${width}/`);
+};
 
 // Decorative "books on a shelf" strip used at the bottom of the hero
 const SPINES = [
@@ -49,10 +58,32 @@ const BookShelf = () => (
   </div>
 );
 
-const SectionTitle = ({ title, subtitle }) => (
-  <div className="mb-6">
-    <h3 className="text-2xl font-bold tracking-tight text-slate-900">{title}</h3>
-    {subtitle && <p className="mt-1 text-sm text-slate-500">{subtitle}</p>}
+const Spinner = ({ className = "h-10 w-10" }) => (
+  <div
+    role="status"
+    aria-label="Loading"
+    className={`${className} animate-spin rounded-full border-4 border-indigo-200 border-t-indigo-600`}
+  />
+);
+
+// Placeholder card shown while the leaderboard is still loading
+const LeaderSkeleton = () => (
+  <div className="animate-pulse rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+    <div className="mb-5 flex items-center gap-3">
+      <div className="h-10 w-10 rounded-xl bg-slate-200" />
+      <div className="space-y-2">
+        <div className="h-3 w-32 rounded bg-slate-200" />
+        <div className="h-2.5 w-20 rounded bg-slate-100" />
+      </div>
+    </div>
+    <div className="space-y-4">
+      {[0, 1, 2].map((i) => (
+        <div key={i} className="space-y-2">
+          <div className="h-3 w-full rounded bg-slate-100" />
+          <div className="h-2 w-full rounded-full bg-slate-100" />
+        </div>
+      ))}
+    </div>
   </div>
 );
 
@@ -135,43 +166,81 @@ const LeaderCard = ({ icon, title, subtitle, list, emptyText }) => {
 const Home = () => {
   const [content, setContent] = useState(null);
   const [leaderboard, setLeaderboard] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(true); // only blocks on the MAIN content
+  const [leaderboardLoading, setLeaderboardLoading] = useState(true); // loads in background
+  const [error, setError] = useState(false);
   const [slide, setSlide] = useState(0);
   const { user, isAuthenticated, isCheckingAuth } = useSelector((state) => state.auth);
 
-  useEffect(() => {
-    const fetchContent = async () => {
-      try {
-        const [contentRes, leaderboardRes] = await Promise.all([
-          axiosInstance.get("/content"),
-          axiosInstance.get("/content/leaderboard"),
-        ]);
-        setContent(contentRes.data.data);
-        setLeaderboard(leaderboardRes.data.data);
-      } catch (err) {
-        console.error(err);
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchContent();
+  // Main page content — the page appears as soon as THIS arrives
+  const loadContent = useCallback(async () => {
+    setLoading(true);
+    setError(false);
+    try {
+      const res = await axiosInstance.get("/content", { timeout: REQUEST_TIMEOUT_MS });
+      setContent(res.data.data);
+    } catch (err) {
+      console.error(err);
+      setError(true);
+    } finally {
+      setLoading(false);
+    }
   }, []);
+
+  // Leaderboard — fetched in parallel but does NOT block the page; skeleton shows meanwhile
+  const loadLeaderboard = useCallback(async () => {
+    setLeaderboardLoading(true);
+    try {
+      const res = await axiosInstance.get("/content/leaderboard", { timeout: REQUEST_TIMEOUT_MS });
+      setLeaderboard(res.data.data);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setLeaderboardLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadContent();
+    loadLeaderboard();
+  }, [loadContent, loadLeaderboard]);
 
   const galleryImages = content?.galleryImages || [];
 
-  // Auto-advance gallery slideshow
+  // Auto-advance gallery slideshow with smooth interval
   useEffect(() => {
     if (galleryImages.length <= 1) return;
     const interval = setInterval(() => {
       setSlide((prev) => (prev + 1) % galleryImages.length);
-    }, 4000);
+    }, 5000);
     return () => clearInterval(interval);
   }, [galleryImages.length]);
 
-  if (loading || isCheckingAuth) {
+  // Full-screen spinner only until the main content arrives
+  if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50 text-slate-500">
-        Loading...
+      <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-slate-50 text-slate-500">
+        <Spinner />
+        <p className="text-sm">Loading Study Space...</p>
+      </div>
+    );
+  }
+
+  // Timed out / server unreachable — give the user a way out instead of hanging forever
+  if (error || !content) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-slate-50 px-6 text-center">
+        <span className="text-4xl">😕</span>
+        <p className="text-slate-700">Couldn't load the page. Please check your connection and try again.</p>
+        <button
+          onClick={() => {
+            loadContent();
+            loadLeaderboard();
+          }}
+          className="rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700"
+        >
+          Retry
+        </button>
       </div>
     );
   }
@@ -183,10 +252,10 @@ const Home = () => {
   const libraryName = content?.libraryName || "Study Space";
   const tagline = content?.tagline || "A quiet, affordable place to study — with Wi-Fi and a seat that's yours.";
 
-  const showLeaderboard =
-    content?.showLeaderboard &&
-    leaderboard &&
-    (leaderboard.dailyTop?.length > 0 || leaderboard.monthlyTop?.length > 0);
+  const hasLeaderboardData =
+    leaderboard && (leaderboard.dailyTop?.length > 0 || leaderboard.monthlyTop?.length > 0);
+  // Show the section while loading (skeleton) OR once it has real data
+  const showLeaderboard = content?.showLeaderboard && (leaderboardLoading || hasLeaderboardData);
 
   const hasContact = content?.contactAddress || content?.contactPhone;
 
@@ -208,7 +277,9 @@ const Home = () => {
             <h1 className="text-lg font-bold tracking-tight text-slate-900">{libraryName}</h1>
           </div>
 
-          {isAuthenticated ? (
+          {isCheckingAuth ? (
+            <div className="h-9 w-32 animate-pulse rounded-lg bg-slate-200" />
+          ) : isAuthenticated ? (
             <div className="flex items-center gap-3">
               <span className="hidden text-sm text-slate-600 sm:inline">
                 Welcome, <span className="font-medium text-slate-900">{user?.firstName}</span>
@@ -239,7 +310,87 @@ const Home = () => {
         </div>
       </header>
 
-      {/* Hero */}
+      {/* 1. GALLERY SECTION — PURE SMOOTH FADE TRANSITION (NO ZOOM OUT/IN) */}
+      {galleryImages.length > 0 && (
+        <section className="bg-slate-950 py-8">
+          <div className="text-center mb-5 px-6">
+            <h3 className="text-3xl font-extrabold tracking-tight text-white">Take a look inside</h3>
+          </div>
+          <div className="relative w-full bg-slate-900 shadow-2xl group overflow-hidden">
+            {/* Fixed Uniform Size Widescreen Container */}
+            <div className="relative h-[420px] sm:h-[550px] md:h-[680px] w-full flex items-center justify-center overflow-hidden bg-black">
+              {/* Blurred Background Glow from same image */}
+              {galleryImages.map((image, i) => (
+                <div
+                  key={image._id || i}
+                  className={`absolute inset-0 h-full w-full transition-opacity duration-1000 ease-in-out ${
+                    i === slide ? "opacity-20 blur-xl" : "opacity-0 pointer-events-none"
+                  }`}
+                  style={{ backgroundImage: `url(${optimizeImage(image.url)})`, backgroundSize: 'cover', backgroundPosition: 'center' }}
+                />
+              ))}
+
+              {/* Main Image with Pure Fade Transition */}
+              {galleryImages.map((image, i) => (
+                <img
+                  key={image._id || i}
+                  src={optimizeImage(image.url)}
+                  alt={`Library ${i + 1}`}
+                  loading={i === 0 ? "eager" : "lazy"}
+                  decoding="async"
+                  className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-1000 ease-in-out ${
+                    i === slide ? "opacity-100 z-10" : "opacity-0 z-0 pointer-events-none"
+                  }`}
+                />
+              ))}
+
+              {/* Gradient Overlay for Controls Readability */}
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/30 z-20" />
+
+              {/* Navigation Controls */}
+              {galleryImages.length > 1 && (
+                <>
+                  <button
+                    onClick={goPrev}
+                    className={`absolute left-6 top-1/2 z-30 flex h-14 w-14 -translate-y-1/2 items-center justify-center rounded-full bg-black/40 backdrop-blur-md text-white transition-all duration-300 hover:bg-white hover:text-slate-900 opacity-60 group-hover:opacity-100 shadow-xl border border-white/10 ${focusRing}`}
+                    aria-label="Previous photo"
+                  >
+                    <ChevronIcon dir="left" />
+                  </button>
+                  <button
+                    onClick={goNext}
+                    className={`absolute right-6 top-1/2 z-30 flex h-14 w-14 -translate-y-1/2 items-center justify-center rounded-full bg-black/40 backdrop-blur-md text-white transition-all duration-300 hover:bg-white hover:text-slate-900 opacity-60 group-hover:opacity-100 shadow-xl border border-white/10 ${focusRing}`}
+                    aria-label="Next photo"
+                  >
+                    <ChevronIcon />
+                  </button>
+
+                  {/* Dot Indicators */}
+                  <div className="absolute bottom-6 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2.5">
+                    {galleryImages.map((_, i) => (
+                      <button
+                        key={i}
+                        onClick={() => setSlide(i)}
+                        className={`h-2.5 rounded-full transition-all duration-500 ${
+                          i === slide ? "w-10 bg-amber-400 shadow-lg" : "w-2.5 bg-white/40 hover:bg-white/70"
+                        }`}
+                        aria-label={`Go to slide ${i + 1}`}
+                      />
+                    ))}
+                  </div>
+
+                  {/* Slide Counter Badge */}
+                  <span className="absolute bottom-5 right-8 z-30 rounded-full bg-black/50 backdrop-blur-md px-4 py-1.5 text-xs font-bold uppercase tracking-widest text-white border border-white/20 shadow-lg">
+                    {slide + 1} / {galleryImages.length}
+                  </span>
+                </>
+              )}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* 2. HERO SECTION */}
       <section className="relative overflow-hidden bg-indigo-950 text-white">
         <div className="mx-auto max-w-6xl px-6 pb-44 pt-16 md:pt-24 text-center sm:text-left">
           <p className="mb-4 inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-sm text-indigo-100 mx-auto sm:mx-0">
@@ -252,7 +403,9 @@ const Home = () => {
           <p className="mt-5 max-w-xl text-lg leading-relaxed text-indigo-100 mx-auto sm:mx-0">{tagline}</p>
 
           <div className="mt-8 flex flex-wrap items-center justify-center sm:justify-start gap-3">
-            {isAuthenticated ? (
+            {isCheckingAuth ? (
+              <div className="h-12 w-40 animate-pulse rounded-lg bg-white/20" />
+            ) : isAuthenticated ? (
               <Link
                 to={dashboardPath}
                 className={`rounded-lg bg-amber-400 px-6 py-3 font-semibold text-indigo-950 transition hover:bg-amber-300 ${focusRing}`}
@@ -280,6 +433,7 @@ const Home = () => {
         <BookShelf />
       </section>
 
+      {/* 3. REST OF THE MAIN SECTIONS */}
       <main className="mx-auto max-w-6xl px-6">
         {/* Notices */}
         {notices.length > 0 && (
@@ -320,7 +474,10 @@ const Home = () => {
         {/* Features */}
         {features.length > 0 && (
           <section className="mt-16">
-            <SectionTitle title="What we offer" subtitle="Premium facilities for a focused study experience" />
+            <div className="mb-6 text-center">
+              <h3 className="text-2xl font-bold tracking-tight text-slate-900">What we offer</h3>
+              <p className="mt-1 text-sm text-slate-500">Premium facilities for a focused study experience</p>
+            </div>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {features.map((f, i) => (
                 <div
@@ -337,83 +494,37 @@ const Home = () => {
           </section>
         )}
 
-        {/* Leaderboard (only if enabled and has data) */}
+        {/* Leaderboard — skeleton while loading, real cards once data arrives */}
         {showLeaderboard && (
           <section className="mt-16">
-            <SectionTitle title="Our top studiers" subtitle="Hours logged by students in the library" />
-            <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-              <LeaderCard
-                icon="🔥"
-                title="Today's top studiers"
-                subtitle="Most hours today"
-                list={leaderboard.dailyTop}
-                emptyText="No study sessions logged yet today."
-              />
-              <LeaderCard
-                icon="🏆"
-                title="Student of the month"
-                subtitle="Most hours this month"
-                list={leaderboard.monthlyTop}
-                emptyText="No study sessions logged yet this month."
-              />
+            <div className="mb-6 text-center">
+              <h3 className="text-2xl font-bold tracking-tight text-slate-900">Our top studiers</h3>
+              <p className="mt-1 text-sm text-slate-500">Hours logged by students in the library</p>
             </div>
-          </section>
-        )}
-
-        {/* Gallery */}
-        {galleryImages.length > 0 && (
-          <section className="mt-16">
-            <SectionTitle title="Take a look inside" subtitle="Glimpses of our vibrant study environment" />
-            <div className="relative overflow-hidden rounded-[2rem] bg-slate-900 shadow-2xl group">
-              <div className="relative h-64 w-full sm:h-80 md:h-[520px]">
-                {galleryImages.map((image, i) => (
-                  <img
-                    key={image._id || i}
-                    src={image.url}
-                    alt={`Library ${i + 1}`}
-                    className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-1000 ease-in-out motion-reduce:transition-none ${
-                      i === slide ? "opacity-100 scale-100" : "opacity-0 scale-105"
-                    }`}
+            <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+              {leaderboardLoading ? (
+                <>
+                  <LeaderSkeleton />
+                  <LeaderSkeleton />
+                </>
+              ) : (
+                <>
+                  <LeaderCard
+                    icon="🔥"
+                    title="Today's top studiers"
+                    subtitle="Most hours today"
+                    list={leaderboard.dailyTop}
+                    emptyText="No study sessions logged yet today."
                   />
-                ))}
-                <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
-
-                {galleryImages.length > 1 && (
-                  <>
-                    <button
-                      onClick={goPrev}
-                      className={`absolute left-4 top-1/2 flex h-12 w-12 -translate-y-1/2 items-center justify-center rounded-full bg-white/20 backdrop-blur-md text-white transition hover:bg-white hover:text-slate-900 opacity-0 group-hover:opacity-100 ${focusRing}`}
-                      aria-label="Previous photo"
-                    >
-                      <ChevronIcon dir="left" />
-                    </button>
-                    <button
-                      onClick={goNext}
-                      className={`absolute right-4 top-1/2 flex h-12 w-12 -translate-y-1/2 items-center justify-center rounded-full bg-white/20 backdrop-blur-md text-white transition hover:bg-white hover:text-slate-900 opacity-0 group-hover:opacity-100 ${focusRing}`}
-                      aria-label="Next photo"
-                    >
-                      <ChevronIcon />
-                    </button>
-
-                    <div className="absolute bottom-6 left-1/2 flex -translate-x-1/2 items-center gap-2.5">
-                      {galleryImages.map((_, i) => (
-                        <button
-                          key={i}
-                          onClick={() => setSlide(i)}
-                          className={`h-2.5 rounded-full transition-all duration-300 ${
-                            i === slide ? "w-8 bg-white" : "w-2.5 bg-white/40 hover:bg-white/70"
-                          }`}
-                          aria-label={`Go to slide ${i + 1}`}
-                        />
-                      ))}
-                    </div>
-
-                    <span className="absolute bottom-5 right-6 rounded-full bg-black/40 backdrop-blur-md px-4 py-1.5 text-[10px] font-black uppercase tracking-widest text-white border border-white/10">
-                      {slide + 1} / {galleryImages.length}
-                    </span>
-                  </>
-                )}
-              </div>
+                  <LeaderCard
+                    icon="🏆"
+                    title="Student of the month"
+                    subtitle="Most hours this month"
+                    list={leaderboard.monthlyTop}
+                    emptyText="No study sessions logged yet this month."
+                  />
+                </>
+              )}
             </div>
           </section>
         )}

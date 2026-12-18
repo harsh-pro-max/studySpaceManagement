@@ -91,6 +91,16 @@ const StudentsList = () => {
     }
   };
 
+  const handleStatusChange = async (studentId, newStatus) => {
+    try {
+      await axiosInstance.patch(`/admin/students/${studentId}/status`, { status: newStatus });
+      toast.success(`Status updated to ${newStatus}`);
+      fetchStudents();
+    } catch (err) {
+      toast.error(err.response?.data?.message || "Failed to update status");
+    }
+  };
+
   const handleDelete = async (student) => {
     const name = `${student.userId?.firstName || ""} ${student.userId?.lastName || ""}`.trim();
     if (!window.confirm(`Delete ${name}? This removes their account, membership, and payment history permanently.`)) return;
@@ -184,8 +194,10 @@ const StudentsList = () => {
                         : "-"}
                     </td>
                     <td className="px-4 py-3">
-                      <span
-                        className={`rounded-full px-2 py-0.5 text-xs font-medium ${
+                      <select
+                        value={s.status}
+                        onChange={(e) => handleStatusChange(s._id, e.target.value)}
+                        className={`rounded-full border-none px-2 py-0.5 text-xs font-medium focus:ring-0 ${
                           s.status === "active"
                             ? "bg-green-100 text-green-700"
                             : s.status === "expired"
@@ -193,8 +205,10 @@ const StudentsList = () => {
                             : "bg-gray-100 text-gray-700"
                         }`}
                       >
-                        {s.status}
-                      </span>
+                        <option value="active">active</option>
+                        <option value="expired">expired</option>
+                        <option value="blocked">blocked</option>
+                      </select>
                     </td>
                     <td className="px-4 py-3">
                       {!s.membership ? (

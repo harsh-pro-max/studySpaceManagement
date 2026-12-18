@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import asyncHandler from "../utils/asyncHandler.js";
 import ApiError from "../utils/ApiError.js";
 import ApiResponse from "../utils/ApiResponse.js";
@@ -7,6 +8,7 @@ import Shift from "../models/Shift.model.js";
 import Seat from "../models/Seat.model.js";
 import Membership from "../models/Membership.model.js";
 import Transaction from "../models/Transaction.model.js";
+import Attendance from "../models/Attendance.model.js";
 import { sendCredentialsEmail } from "../utils/sendEmail.js";
 import {
   generateLibraryCardNumber,
@@ -30,16 +32,10 @@ export const createShift = asyncHandler(async (req, res) => {
 
 /**
  * CORE LOGIC: Register a new student (admission).
- * Uses MongoDB session transaction to ensure atomicity — if any step fails,
- * all changes are rolled back so no partial data is left behind.
- * - Picks a seat + one or two shifts
- * - Prevents double-booking the SAME seat for a SHIFT that's already taken by an active member
- * - Calculates fee = sum of chosen shift prices × months paid upfront
- * - Sets membership validity = monthsCount x 30 days from today
- * - Auto-generates library card number + login password (shared via WhatsApp/email by admin)
  */
 export const registerStudent = asyncHandler(async (req, res) => {
-  const session = await req.session.startTransaction();
+  const session = await mongoose.startSession();
+  session.startTransaction();
 
   try {
     const {
@@ -55,7 +51,7 @@ export const registerStudent = asyncHandler(async (req, res) => {
       shiftIds,
       paymentMethod,
       months,
-      admissionDate, // optional — lets staff backdate an admission for old/paper records
+      admissionDate,
     } = req.body;
 
     const monthsCount = Number(months) > 0 ? Number(months) : 1;
@@ -65,74 +61,71 @@ export const registerStudent = asyncHandler(async (req, res) => {
     }
 
     // 1. Make sure the seat exists and isn't blocked
-    const seat = await Seat.findOne({ seatNumber });
+    const seat = await Seat.findOne({ seatNumber }).session(session);
     if (!seat) {
-      await session.abortTransaction();
       throw new ApiError(404, "Seat does not exist");
     }
     if (seat.isBlocked) {
-      await session.abortTransaction();
       throw new ApiError(400, "This seat is currently blocked for maintenance");
     }
 
-    // 2. Make sure none of the requested shifts are already taken on this seat
-    //    by another ACTIVE membership (this is the "double booking" rule).
-    //    Use a session-aware query with proper atomicity — check and create in one step
-    //    by finding an active membership that matches this seat AND any of the requested shifts.
+    // 2. Make sure none of the requested shifts are already taken
     const existingActive = await Membership.findOne({
       seatNumber,
       status: "active",
       shifts: { $in: shiftIds },
     }).session(session);
+
     if (existingActive) {
-      await session.abortTransaction();
       throw new ApiError(409, "Selected seat is already occupied for one of the chosen shifts");
     }
 
-    // 3. Calculate total fee from selected shifts, multiplied by how many months paid upfront
+    // 3. Calculate total fee
     const shifts = await Shift.find({ _id: { $in: shiftIds }, isActive: true }).session(session);
     if (shifts.length !== shiftIds.length) {
-      await session.abortTransaction();
       throw new ApiError(400, "One or more selected shifts are invalid");
     }
     const monthlyFee = shifts.reduce((sum, s) => sum + s.price, 0);
     const totalAmountPaid = monthlyFee * monthsCount;
 
-    // 4. Create User (login credentials) with auto-generated password
+    // 4. Create User
     const rawPassword = generateRandomPassword();
-    const user = await User.create({
+    const user = await User.create([{
       firstName,
       lastName: lastName || "",
       phone,
       email: email || undefined,
       password: rawPassword,
       role: "student",
-    }.session(session));
+    }], { session });
 
-    // 5. Create Student profile with auto-generated library card number
-    const studentCount = await Student.countDocuments({ session });
-    const student = await Student.create({
-      userId: user._id,
-      libraryCardNumber: generateLibraryCardNumber(studentCount),
+    // 5. Create Student profile with unique library card number check
+    let studentCount = await Student.countDocuments();
+    let libraryCardNumber = generateLibraryCardNumber(studentCount);
+    let cardExists = await Student.findOne({ libraryCardNumber });
+    while (cardExists) {
+      studentCount++;
+      libraryCardNumber = generateLibraryCardNumber(studentCount);
+      cardExists = await Student.findOne({ libraryCardNumber });
+    }
+
+    const student = await Student.create([{
+      userId: user[0]._id,
+      libraryCardNumber,
       parentName,
       parentPhone,
       address,
       education,
       status: "active",
-    }.session(session));
+    }], { session });
 
-    // 6. Create Membership (validity = monthsCount x 30 days from the admission date)
-    // If admissionDate isn't provided, defaults to today — this keeps normal (non-backdated)
-    // admissions behaving exactly as before.
+    // 6. Create Membership
     const startDate = admissionDate ? new Date(admissionDate) : new Date();
     const expiryDate = new Date(startDate.getTime() + monthsCount * THIRTY_DAYS_MS);
-
-    // A backdated admission might already be expired by today — reflect that honestly
-    // instead of always marking it "active", so old records stay accurate.
     const membershipStatus = expiryDate < new Date() ? "expired" : "active";
 
-    const membership = await Membership.create({
-      studentId: student._id,
+    const membership = await Membership.create([{
+      studentId: student[0]._id,
       seatNumber,
       shifts: shiftIds,
       startDate,
@@ -140,19 +133,27 @@ export const registerStudent = asyncHandler(async (req, res) => {
       totalAmountPaid,
       paymentMethod: paymentMethod || "cash",
       status: membershipStatus,
-    }.session(session));
+    }], { session });
 
-    // 7. Create Transaction / receipt
-    const txnCount = await Transaction.countDocuments({ session });
-    const transaction = await Transaction.create({
-      studentId: student._id,
-      membershipId: membership._id,
+    // 7. Create Transaction with unique receipt number check
+    let txnCount = await Transaction.countDocuments();
+    let receiptNumber = generateReceiptNumber(txnCount);
+    let txnExists = await Transaction.findOne({ receiptNumber });
+    while (txnExists) {
+      txnCount++;
+      receiptNumber = generateReceiptNumber(txnCount);
+      txnExists = await Transaction.findOne({ receiptNumber });
+    }
+
+    const transaction = await Transaction.create([{
+      studentId: student[0]._id,
+      membershipId: membership[0]._id,
       amount: totalAmountPaid,
       paymentMethod: paymentMethod || "cash",
-      receiptNumber: generateReceiptNumber(txnCount),
-    }.session(session));
+      receiptNumber,
+    }], { session });
 
-    // 8. Send credentials by email if provided (best-effort — never blocks admission)
+    // 8. Send Email
     let emailResult = { sent: false, reason: "No email provided" };
     if (email) {
       emailResult = await sendCredentialsEmail({
@@ -163,16 +164,16 @@ export const registerStudent = asyncHandler(async (req, res) => {
       });
     }
 
-    // Commit the transaction
     await session.commitTransaction();
+    session.endSession();
 
     return res.status(201).json(
       new ApiResponse(
         201,
         {
-          student,
-          membership,
-          transaction,
+          student: student[0],
+          membership: membership[0],
+          transaction: transaction[0],
           loginCredentials: { phone, password: rawPassword },
           emailResult,
         },
@@ -180,11 +181,14 @@ export const registerStudent = asyncHandler(async (req, res) => {
       )
     );
   } catch (error) {
-    // Abort transaction on any error to prevent partial data
-    await session.abortTransaction();
+    if (session.inTransaction()) {
+      await session.abortTransaction();
+    }
+    session.endSession();
     throw error;
   }
 });
+
 
 /**
  * ADMIN: Get all shifts
@@ -348,10 +352,10 @@ export const renewMembership = asyncHandler(async (req, res) => {
   const monthlyFee = shifts.reduce((sum, s) => sum + s.price, 0);
   const amount = monthlyFee * monthsCount;
 
-  // Extend from current expiry (not from today) so early renewals don't lose paid days.
-  // If already expired, extend from today instead so the student doesn't lose paid time.
-  const baseDate = membership.expiryDate > new Date() ? membership.expiryDate : new Date();
-  const newExpiry = new Date(baseDate.getTime() + monthsCount * THIRTY_DAYS_MS);
+  // Always extend from the old expiry date.
+  // This ensures that if a student is late by X days, those days are subtracted
+  // from their new membership period (maintaining the original cycle).
+  const newExpiry = new Date(new Date(membership.expiryDate).getTime() + monthsCount * THIRTY_DAYS_MS);
 
   membership.expiryDate = newExpiry;
   membership.status = "active";
@@ -359,14 +363,23 @@ export const renewMembership = asyncHandler(async (req, res) => {
   membership.totalAmountPaid += amount;
   await membership.save();
 
-  const txnCount = await Transaction.countDocuments();
-  await Transaction.create({
+  // Handle unique receipt number for renewal too
+  let txnCount = await Transaction.countDocuments();
+  let receiptNumber = generateReceiptNumber(txnCount);
+  let txnExists = await Transaction.findOne({ receiptNumber });
+  while (txnExists) {
+    txnCount++;
+    receiptNumber = generateReceiptNumber(txnCount);
+    txnExists = await Transaction.findOne({ receiptNumber });
+  }
+
+  await Transaction.create([{
     studentId: membership.studentId,
     membershipId: membership._id,
     amount,
     paymentMethod: paymentMethod || "cash",
-    receiptNumber: generateReceiptNumber(txnCount),
-  });
+    receiptNumber,
+  }]);
 
   return res.status(200).json(new ApiResponse(200, membership, `Membership renewed for ${monthsCount} month(s)`));
 });
@@ -511,6 +524,23 @@ export const getAllStaff = asyncHandler(async (req, res) => {
   return res.status(200).json(new ApiResponse(200, staff));
 });
 
+/**
+ * ADMIN: Update student status
+ */
+export const updateStudentStatus = asyncHandler(async (req, res) => {
+  const { studentId } = req.params;
+  const { status } = req.body;
+
+  if (!["active", "expired", "blocked"].includes(status)) {
+    throw new ApiError(400, "Invalid status");
+  }
+
+  const student = await Student.findByIdAndUpdate(studentId, { status }, { new: true });
+  if (!student) throw new ApiError(404, "Student not found");
+
+  return res.status(200).json(new ApiResponse(200, student, "Status updated"));
+});
+
 // Permanently delete a student and everything linked to them
 // (User account, Membership history, Transactions, Attendance logs).
 export const deleteStudent = asyncHandler(async (req, res) => {
@@ -553,8 +583,14 @@ export const getAllStudents = asyncHandler(async (req, res) => {
       ? Math.ceil((new Date(membership.expiryDate) - new Date()) / (1000 * 60 * 60 * 24))
       : null;
 
+    // Auto-calculate status based on expiry if not blocked
+    const calculatedStatus = student.status === "blocked"
+      ? "blocked"
+      : (daysLeft !== null && daysLeft < 0 ? "expired" : student.status);
+
     return {
       ...student,
+      status: calculatedStatus,
       admissionDate: membership?.startDate || student.createdAt,
       membership: membership
         ? {

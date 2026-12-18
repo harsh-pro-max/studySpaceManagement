@@ -19,6 +19,7 @@ import {
   createShift,
   updateShift,
   deleteShift,
+  updateStudentStatus,
 } from "../controllers/admin.controller.js";
 import {
   updateContent,
@@ -50,6 +51,7 @@ router.get("/memberships/expiring", getExpiringMemberships);
 router.post("/memberships/:membershipId/renew", renewMembership);
 router.post("/attendance/check-in/:studentId", checkInStudent);
 router.post("/attendance/check-out/:studentId", checkOutStudent);
+router.patch("/students/:studentId/status", updateStudentStatus);
 
 // Homepage content management (name, tagline, features, gallery, notices)
 router.put("/content", updateContent);
