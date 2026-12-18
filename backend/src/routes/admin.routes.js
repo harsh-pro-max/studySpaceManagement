@@ -15,6 +15,7 @@ import {
   resetStudentPassword,
   registerStaff,
   getAllStaff,
+  deleteStaff,
   getAllShifts,
   createShift,
   updateShift,
@@ -68,5 +69,6 @@ router.put("/settings/wifi", updateWifiSettings);
 // Staff account management
 router.post("/staff/register", registerStaff);
 router.get("/staff", getAllStaff);
+router.delete("/staff/:staffId", deleteStaff);
 
 export default router;

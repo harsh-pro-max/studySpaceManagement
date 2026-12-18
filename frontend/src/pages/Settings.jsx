@@ -88,6 +88,17 @@ const Settings = () => {
     }
   };
 
+  const handleDeleteStaff = async (staffId) => {
+    if (!window.confirm("Are you sure you want to remove this staff account?")) return;
+    try {
+      await axiosInstance.delete(`/admin/staff/${staffId}`);
+      toast.success("Staff account deleted successfully");
+      fetchStaff();
+    } catch (err) {
+      toast.error(err.response?.data?.message || "Failed to delete staff account");
+    }
+  };
+
   return (
     <div className="min-h-screen bg-gray-50">
       <Navbar />
@@ -211,10 +222,19 @@ const Settings = () => {
           {staffList.length > 0 && (
             <div className="mt-4 border-t border-gray-100 pt-4">
               <h4 className="mb-2 text-sm font-medium text-gray-600">Existing staff/admin accounts</h4>
-              <ul className="space-y-1 text-sm text-gray-700">
+              <ul className="space-y-2 text-sm text-gray-700">
                 {staffList.map((s) => (
-                  <li key={s._id}>
-                    {s.firstName} {s.lastName} — {s.phone} {s.email ? `(${s.email})` : ""}
+                  <li key={s._id} className="flex items-center justify-between rounded-lg bg-gray-50 px-3 py-2">
+                    <div>
+                      <span className="font-medium text-gray-900">{s.firstName} {s.lastName}</span>
+                      <span className="ml-2 text-gray-500">— {s.phone} {s.email ? `(${s.email})` : ""}</span>
+                    </div>
+                    <button
+                      onClick={() => handleDeleteStaff(s._id)}
+                      className="rounded bg-red-50 px-2.5 py-1 text-xs font-medium text-red-600 hover:bg-red-100 transition"
+                    >
+                      Remove
+                    </button>
                   </li>
                 ))}
               </ul>

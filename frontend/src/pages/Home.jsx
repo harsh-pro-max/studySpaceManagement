@@ -4,7 +4,7 @@ import { useSelector } from "react-redux";
 import axiosInstance from "../utils/axiosInstance";
 import Footer from "../components/Footer";
 
-const REQUEST_TIMEOUT_MS = 15000; // give up after 15s so the page never hangs forever
+const REQUEST_TIMEOUT_MS = 60000; // give up after 15s so the page never hangs forever
 
 /* ---------- Small helpers (design only, no data changes) ---------- */
 

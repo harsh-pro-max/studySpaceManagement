@@ -524,6 +524,22 @@ export const getAllStaff = asyncHandler(async (req, res) => {
   return res.status(200).json(new ApiResponse(200, staff));
 });
 
+// ADMIN: delete a staff/admin account
+export const deleteStaff = asyncHandler(async (req, res) => {
+  const { staffId } = req.params;
+
+  if (req.user._id.toString() === staffId) {
+    throw new ApiError(400, "You cannot delete your own account");
+  }
+
+  const staff = await User.findOneAndDelete({ _id: staffId, role: "admin" });
+  if (!staff) {
+    throw new ApiError(404, "Staff account not found");
+  }
+
+  return res.status(200).json(new ApiResponse(200, null, "Staff account deleted successfully"));
+});
+
 /**
  * ADMIN: Update student status
  */
