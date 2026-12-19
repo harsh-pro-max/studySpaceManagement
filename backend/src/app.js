@@ -59,20 +59,18 @@ app.use("/api/admin", adminRoutes);
 app.use("/api/student", studentRoutes);
 app.use("/api/content", contentRoutes);
 
-// Serve static frontend assets if built together (for Render single-service deployments)
-const frontendBuildPath = path.join(__dirname, "../../frontend/dist");
+// Serve static frontend assets
+const frontendBuildPath = path.resolve(__dirname, "../../frontend/dist");
 app.use(express.static(frontendBuildPath));
 
 // Handle React single-page app (SPA) routing
-app.get("*", (req, res, next) => {
+app.get("*", (req, res) => {
+  // If it's an API request that reached here, it's a real 404
   if (req.path.startsWith("/api/")) {
-    return next();
+    return res.status(404).json({ success: false, message: "API route not found" });
   }
-  res.sendFile(path.join(frontendBuildPath, "index.html"), (err) => {
-    if (err) {
-      res.status(404).json({ success: false, message: "Route not found" });
-    }
-  });
+  // For all other routes, serve index.html to let React handle routing
+  res.sendFile(path.join(frontendBuildPath, "index.html"));
 });
 
 app.use(errorMiddleware);
