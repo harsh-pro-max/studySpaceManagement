@@ -12,11 +12,6 @@ const StudentsList = () => {
   const [sortBy, setSortBy] = useState("admissionDate");
   const [order, setOrder] = useState("desc");
 
-  // Inline renew UI state — which row is currently showing the renew controls
-  const [renewingFor, setRenewingFor] = useState(null); // student._id
-  const [renewMonths, setRenewMonths] = useState(1);
-  const [renewing, setRenewing] = useState(false);
-
   const fetchStudents = async () => {
     setLoading(true);
     try {
@@ -67,28 +62,6 @@ const StudentsList = () => {
     if (days <= 3) return "text-orange-500 font-semibold";
     if (days <= 7) return "text-yellow-600";
     return "text-green-600";
-  };
-
-  const startRenew = (student) => {
-    setRenewingFor(student._id);
-    setRenewMonths(1);
-  };
-
-  const confirmRenew = async (membershipId) => {
-    setRenewing(true);
-    try {
-      await axiosInstance.post(`/admin/memberships/${membershipId}/renew`, {
-        months: Number(renewMonths),
-        paymentMethod: "cash",
-      });
-      toast.success(`Renewed for ${renewMonths} month(s)`);
-      setRenewingFor(null);
-      fetchStudents();
-    } catch (err) {
-      toast.error(err.response?.data?.message || "Renewal failed");
-    } finally {
-      setRenewing(false);
-    }
   };
 
   const handleStatusChange = async (studentId, newStatus) => {
@@ -213,40 +186,13 @@ const StudentsList = () => {
                     <td className="px-4 py-3">
                       {!s.membership ? (
                         "-"
-                      ) : renewingFor === s._id ? (
-                        <div className="flex items-center gap-2">
-                          <select
-                            value={renewMonths}
-                            onChange={(e) => setRenewMonths(e.target.value)}
-                            className="rounded-md border border-gray-300 px-2 py-1 text-xs"
-                          >
-                            {[1, 2, 3, 6, 12].map((m) => (
-                              <option key={m} value={m}>
-                                {m} mo
-                              </option>
-                            ))}
-                          </select>
-                          <button
-                            disabled={renewing}
-                            onClick={() => confirmRenew(s.membership._id)}
-                            className="rounded-md bg-primary px-2 py-1 text-xs text-white hover:bg-blue-700 disabled:opacity-60"
-                          >
-                            {renewing ? "..." : "Confirm"}
-                          </button>
-                          <button
-                            onClick={() => setRenewingFor(null)}
-                            className="text-xs text-gray-500 hover:underline"
-                          >
-                            Cancel
-                          </button>
-                        </div>
                       ) : (
-                        <button
-                          onClick={() => startRenew(s)}
+                        <Link
+                          to={`/admin/students/${s._id}`}
                           className="text-primary hover:underline"
                         >
                           Renew
-                        </button>
+                        </Link>
                       )}
                       <button
                         onClick={() => handleDelete(s)}

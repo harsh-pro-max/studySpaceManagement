@@ -7,6 +7,7 @@ import {
   getSeatLayout,
   getExpiringMemberships,
   renewMembership,
+  updateMembershipSeat,
   checkInStudent,
   checkOutStudent,
   getAllStudents,
@@ -52,6 +53,7 @@ router.put("/shifts/:shiftId", updateShift);
 router.delete("/shifts/:shiftId", deleteShift);
 router.get("/memberships/expiring", getExpiringMemberships);
 router.post("/memberships/:membershipId/renew", renewMembership);
+router.patch("/memberships/:membershipId/update-seat", updateMembershipSeat);
 router.post("/attendance/check-in/:studentId", checkInStudent);
 router.post("/attendance/check-out/:studentId", checkOutStudent);
 router.patch("/students/:studentId/status", updateStudentStatus);

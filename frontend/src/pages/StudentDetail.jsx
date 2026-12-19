@@ -20,6 +20,82 @@ const StudentDetail = () => {
   const [editForm, setEditForm] = useState({});
   const [updating, setUpdating] = useState(false);
 
+  // Renewal Modal State
+  const [showRenew, setShowRenew] = useState(false);
+  const [renewMonths, setRenewMonths] = useState(1);
+  const [renewSeat, setRenewSeat] = useState("");
+  const [renewShifts, setRenewShifts] = useState([]);
+  const [renewPaymentMethod, setRenewPaymentMethod] = useState("cash");
+  const [renewing, setRenewing] = useState(false);
+  const [isUpdateMode, setIsUpdateMode] = useState(false); // New: distinguish Renewal vs Seat Update
+
+  // Available Shifts and Seats for Renewal
+  const [allShifts, setAllShifts] = useState([]);
+  const [availableSeats, setAvailableSeats] = useState([]);
+
+  const openRenewModal = async (updateOnly = false) => {
+    if (!activeMembership) {
+      toast.error("No membership record found");
+      return;
+    }
+    setIsUpdateMode(updateOnly);
+    setRenewMonths(1);
+    setRenewSeat(activeMembership.seatNumber || "");
+    setRenewShifts(activeMembership.shifts?.map((s) => s._id) || []);
+    setRenewPaymentMethod("cash");
+
+    try {
+      const shiftRes = await axiosInstance.get("/admin/shifts");
+      setAllShifts(shiftRes.data.data || []);
+
+      const seatRes = await axiosInstance.get("/admin/seats");
+      setAvailableSeats(seatRes.data.data || []);
+
+      setShowRenew(true);
+    } catch (err) {
+      toast.error("Failed to load options");
+    }
+  };
+
+  const handleRenewSubmit = async (e) => {
+    e.preventDefault();
+    if (!renewSeat) {
+      toast.error("Please select a seat number");
+      return;
+    }
+    if (renewShifts.length === 0) {
+      toast.error("Please select at least one shift");
+      return;
+    }
+
+    setRenewing(true);
+    try {
+      if (isUpdateMode) {
+        // Only update seat/shifts
+        await axiosInstance.patch(`/admin/memberships/${activeMembership._id}/update-seat`, {
+          seatNumber: Number(renewSeat),
+          shiftIds: renewShifts,
+        });
+        toast.success("Seat/Shifts updated successfully!");
+      } else {
+        // Full Renewal
+        await axiosInstance.post(`/admin/memberships/${activeMembership._id}/renew`, {
+          months: Number(renewMonths),
+          paymentMethod: renewPaymentMethod,
+          seatNumber: Number(renewSeat),
+          shiftIds: renewShifts,
+        });
+        toast.success(`Membership renewed successfully!`);
+      }
+      setShowRenew(false);
+      fetchDetail();
+    } catch (err) {
+      toast.error(err.response?.data?.message || "Operation failed");
+    } finally {
+      setRenewing(false);
+    }
+  };
+
   const fetchDetail = async () => {
     setLoading(true);
     try {
@@ -206,15 +282,27 @@ const StudentDetail = () => {
                 )}
               </div>
             </div>
-            <div className="mt-6">
+            <div className="mt-6 flex flex-wrap gap-3">
               <a
                 href={whatsappLink}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 rounded-lg bg-white px-4 py-2.5 text-sm font-semibold text-green-700 shadow-sm transition hover:bg-green-50"
+                className="inline-flex items-center gap-2 rounded-lg bg-white px-4 py-2 text-sm font-semibold text-green-700 shadow-sm transition hover:bg-green-50"
               >
                 📲 Share via WhatsApp
               </a>
+              <button
+                onClick={() => openRenewModal(false)}
+                className="inline-flex items-center gap-2 rounded-lg bg-orange-500 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-orange-600"
+              >
+                🔄 Renew Membership
+              </button>
+              <button
+                onClick={() => openRenewModal(true)}
+                className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700"
+              >
+                🪑 Change Seat/Shifts
+              </button>
             </div>
           </div>
 
@@ -443,6 +531,153 @@ const StudentDetail = () => {
                     className="rounded bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
                   >
                     {updating ? "Saving..." : "Save Changes"}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
+
+        {/* Renewal Modal */}
+        {showRenew && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+            <div className="w-full max-w-lg rounded-xl bg-white p-6 shadow-2xl">
+              <div className="mb-4 flex items-center justify-between border-b pb-3">
+                <h3 className="text-lg font-bold text-gray-900">
+                  {isUpdateMode ? "Change Seat / Shifts" : "Renew Membership"}
+                </h3>
+                <button
+                  onClick={() => setShowRenew(false)}
+                  className="text-gray-400 hover:text-gray-600"
+                >
+                  ✕
+                </button>
+              </div>
+
+              <form onSubmit={handleRenewSubmit} className="space-y-4">
+                {!isUpdateMode && (
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <label className="mb-1 block text-xs font-medium text-gray-700">
+                        Renewal Duration
+                      </label>
+                      <select
+                        value={renewMonths}
+                        onChange={(e) => setRenewMonths(e.target.value)}
+                        className="w-full rounded border border-gray-300 px-3 py-2 text-sm focus:border-primary focus:outline-none"
+                      >
+                        {[1, 2, 3, 6, 12].map((m) => (
+                          <option key={m} value={m}>
+                            {m} Month(s)
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="mb-1 block text-xs font-medium text-gray-700">
+                        Payment Method
+                      </label>
+                      <select
+                        value={renewPaymentMethod}
+                        onChange={(e) => setRenewPaymentMethod(e.target.value)}
+                        className="w-full rounded border border-gray-300 px-3 py-2 text-sm focus:border-primary focus:outline-none"
+                      >
+                        <option value="cash">Cash</option>
+                        <option value="online">Online</option>
+                      </select>
+                    </div>
+                  </div>
+                )}
+
+                <div>
+                  <label className="mb-2 block text-xs font-medium text-gray-700">
+                    Shift Selection (at least one)
+                  </label>
+                  <div className="grid grid-cols-2 gap-2">
+                    {allShifts.map((sh) => (
+                      <label
+                        key={sh._id}
+                        className={`flex cursor-pointer items-center justify-between rounded-md border p-2 text-xs transition ${
+                          renewShifts.includes(sh._id)
+                            ? "border-primary bg-blue-50 text-primary font-semibold"
+                            : "border-gray-200 text-gray-600 hover:border-gray-300"
+                        }`}
+                      >
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="checkbox"
+                            className="hidden"
+                            checked={renewShifts.includes(sh._id)}
+                            onChange={() => {
+                              if (renewShifts.includes(sh._id)) {
+                                setRenewShifts(renewShifts.filter((id) => id !== sh._id));
+                              } else {
+                                setRenewShifts([...renewShifts, sh._id]);
+                              }
+                            }}
+                          />
+                          <span>{sh.name}</span>
+                        </div>
+                        <span className="opacity-70">₹{sh.price}</span>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <label className="mb-2 block text-xs font-medium text-gray-700">
+                    Seat Number (Current: {activeMembership?.seatNumber})
+                  </label>
+                  <div className="grid grid-cols-5 gap-2 max-h-48 overflow-y-auto p-1 border rounded-md">
+                    {availableSeats.map((s) => {
+                      const isSameSeat = s.seatNumber === activeMembership?.seatNumber;
+                      const isOccupied = s.isFullyOccupied && !isSameSeat;
+                      return (
+                        <button
+                          key={s.seatNumber}
+                          type="button"
+                          disabled={isOccupied || s.isBlocked}
+                          onClick={() => setRenewSeat(s.seatNumber)}
+                          className={`relative flex aspect-square items-center justify-center rounded text-xs font-bold transition ${
+                            renewSeat === s.seatNumber
+                              ? "bg-primary text-white shadow-md scale-105"
+                              : isOccupied
+                              ? "bg-red-100 text-red-400 cursor-not-allowed"
+                              : s.isBlocked
+                              ? "bg-gray-200 text-gray-400 cursor-not-allowed"
+                              : "bg-green-50 text-green-700 border border-green-200 hover:bg-green-100"
+                          } ${isSameSeat ? "ring-2 ring-orange-400 ring-offset-1" : ""}`}
+                        >
+                          {s.seatNumber}
+                          {isSameSeat && (
+                            <span className="absolute -top-1 -right-1 flex h-3 w-3 items-center justify-center rounded-full bg-orange-500 text-[8px] text-white">
+                              ★
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <p className="mt-1 text-[10px] text-gray-500">
+                    * Seats marked with ★ are currently held by this student.
+                  </p>
+                </div>
+
+                <div className="flex justify-end gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowRenew(false)}
+                    className="rounded border border-gray-300 px-4 py-2 text-sm text-gray-600 hover:bg-gray-50"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={renewing}
+                    className="rounded bg-primary px-6 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
+                  >
+                    {renewing ? "Processing..." : isUpdateMode ? "Update Seat / Shifts" : "Confirm Renewal"}
                   </button>
                 </div>
               </form>
