@@ -22,6 +22,12 @@ export const admissionSchema = z.object({
     .or(z.literal("")),
   education: z.string().trim().optional().default(""),
   address: z.string().trim().optional().default(""),
+  aadharNumber: z
+    .string()
+    .trim()
+    .regex(/^\d{12}$/, "Aadhar card must be exactly 12 digits")
+    .optional()
+    .or(z.literal("")),
   seatNumber: z.coerce.number().int().positive("Seat number must be a positive number"),
   shiftIds: z.array(z.string().regex(/^[0-9a-fA-F]{24}$/, "Invalid shift ID")).min(1, "Select at least one shift"),
   months: z.coerce.number().int().min(1).max(12).default(1),

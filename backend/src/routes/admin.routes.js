@@ -11,6 +11,7 @@ import {
   checkOutStudent,
   getAllStudents,
   getStudentById,
+  updateStudent,
   deleteStudent,
   resetStudentPassword,
   registerStaff,
@@ -40,6 +41,7 @@ router.use(protect, authorizeRoles("admin"));
 router.get("/dashboard-stats", getDashboardStats);
 router.get("/students", getAllStudents);
 router.get("/students/:studentId", getStudentById);
+router.put("/students/:studentId", updateStudent);
 router.delete("/students/:studentId", deleteStudent);
 router.post("/students/:studentId/reset-password", resetStudentPassword);
 router.post("/students/register", validateBody(admissionSchema), registerStudent);

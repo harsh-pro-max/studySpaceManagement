@@ -29,6 +29,10 @@ const studentSchema = new mongoose.Schema(
       type: String, // e.g. "12th", "B.Tech", "NEET Aspirant"
       default: "",
     },
+    aadharNumber: {
+      type: String,
+      default: "",
+    },
     status: {
       type: String,
       enum: ["active", "expired", "blocked"],

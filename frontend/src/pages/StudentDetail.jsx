@@ -13,8 +13,12 @@ const StudentDetail = () => {
   const [resetting, setResetting] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [newCredentials, setNewCredentials] = useState(null);
-  // Wi-Fi details + library name used in the WhatsApp message
   const [shareInfo, setShareInfo] = useState({ libraryName: "Study Space", wifi: { ssid: "", password: "" } });
+
+  // Edit Modal State
+  const [showEdit, setShowEdit] = useState(false);
+  const [editForm, setEditForm] = useState({});
+  const [updating, setUpdating] = useState(false);
 
   const fetchDetail = async () => {
     setLoading(true);
@@ -30,12 +34,50 @@ const StudentDetail = () => {
 
   useEffect(() => {
     fetchDetail();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [studentId]);
 
   useEffect(() => {
     fetchShareInfo().then(setShareInfo);
   }, []);
+
+  const openEdit = () => {
+    const { student } = data;
+    const user = student.userId;
+    setEditForm({
+      firstName: user?.firstName || "",
+      lastName: user?.lastName || "",
+      phone: user?.phone || "",
+      email: user?.email || "",
+      parentName: student.parentName || "",
+      parentPhone: student.parentPhone || "",
+      education: student.education || "",
+      address: student.address || "",
+      aadharNumber: student.aadharNumber || "",
+    });
+    setShowEdit(true);
+  };
+
+  const handleEditChange = (e) => {
+    const { name, value } = e.target;
+    if ((name === "phone" || name === "parentPhone") && value.length > 10) return;
+    if (name === "aadharNumber" && value.length > 12) return;
+    setEditForm((prev) => ({ ...prev, [name]: value }));
+  };
+
+  const handleEditSubmit = async (e) => {
+    e.preventDefault();
+    setUpdating(true);
+    try {
+      await axiosInstance.put(`/admin/students/${studentId}`, editForm);
+      toast.success("Profile updated successfully");
+      setShowEdit(false);
+      fetchDetail();
+    } catch (err) {
+      toast.error(err.response?.data?.message || "Failed to update profile");
+    } finally {
+      setUpdating(false);
+    }
+  };
 
   const handleResetPassword = async () => {
     if (!window.confirm("Generate a new password for this student? The old one will stop working.")) return;
@@ -56,12 +98,7 @@ const StudentDetail = () => {
   };
 
   const handleDelete = async () => {
-    if (
-      !window.confirm(
-        "Delete this student permanently? This removes their account, membership, and payment history."
-      )
-    )
-      return;
+    if (!window.confirm("Delete this student permanently? This removes their account, membership, and payment history.")) return;
     setDeleting(true);
     try {
       await axiosInstance.delete(`/admin/students/${studentId}`);
@@ -78,7 +115,7 @@ const StudentDetail = () => {
     return (
       <div className="min-h-screen bg-gray-50">
         <Navbar />
-        <div className="p-6 text-gray-500">Loading...</div>
+        <div className="p-6 text-gray-500 text-center">Loading student details...</div>
       </div>
     );
   }
@@ -89,7 +126,7 @@ const StudentDetail = () => {
   const user = student.userId;
   const fullName = `${user?.firstName || ""} ${user?.lastName || ""}`.trim();
 
-  // Membership info shared by both WhatsApp messages below
+  // Membership info shared by WhatsApp messages below
   const expired = typeof daysLeft === "number" && daysLeft < 0;
   const messageBase = {
     libraryName: shareInfo.libraryName,
@@ -103,12 +140,11 @@ const StudentDetail = () => {
     expired,
   };
 
-  // Digital card "Share via WhatsApp": details + login link + Wi-Fi.
-  // The password is NOT included, because it is stored hashed and cannot be read back.
+  // Digital card "Share via WhatsApp" link
   const cardMessage = buildCredentialsMessage({ ...messageBase, type: "card" });
   const whatsappLink = buildWhatsappLink(user?.phone, cardMessage);
 
-  // After a password reset: same message, but with the new password
+  // After a password reset message
   const credentialsMessage = newCredentials
     ? buildCredentialsMessage({
         ...messageBase,
@@ -121,7 +157,7 @@ const StudentDetail = () => {
   const handleCopyMessage = async () => {
     try {
       await navigator.clipboard.writeText(credentialsMessage);
-      toast.success("Message copied");
+      toast.success("Message copied to clipboard");
     } catch (err) {
       toast.error("Could not copy the message");
     }
@@ -130,109 +166,122 @@ const StudentDetail = () => {
   return (
     <div className="min-h-screen bg-gray-50">
       <Navbar />
-      <div className="mx-auto max-w-3xl p-6">
-        <div className="mb-4 flex items-center justify-between">
-          <Link to="/admin/students" className="inline-block text-sm text-primary hover:underline">
+      <div className="mx-auto max-w-4xl p-6">
+        {/* Navigation & Actions */}
+        <div className="mb-6 flex items-center justify-between">
+          <Link to="/admin/students" className="inline-block text-sm font-medium text-primary hover:underline">
             ← Back to all students
           </Link>
           <button
             onClick={handleDelete}
             disabled={deleting}
-            className="rounded-md bg-red-50 px-3 py-1.5 text-sm text-red-600 hover:bg-red-100 disabled:opacity-60"
+            className="rounded-md bg-red-50 px-3 py-1.5 text-sm font-medium text-red-600 hover:bg-red-100 disabled:opacity-60"
           >
             {deleting ? "Deleting..." : "Delete Student"}
           </button>
         </div>
 
+        {/* Digital Card & Profile Details */}
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-          {/* Digital card */}
-          <div className="rounded-xl bg-gradient-to-br from-primary to-blue-700 p-6 text-white shadow-md">
-            <p className="text-xs uppercase tracking-wide opacity-80">Digital Library ID</p>
-            <h2 className="mt-1 text-xl font-bold">{fullName}</h2>
-            <p className="mt-2 text-sm opacity-90">Card No: {student.libraryCardNumber}</p>
-            <p className="text-sm opacity-90">Phone: {user?.phone}</p>
-            {activeMembership && (
-              <>
-                <p className="text-sm opacity-90">Seat No: {activeMembership.seatNumber}</p>
-                <p className="text-sm opacity-90">
-                  Shift(s): {activeMembership.shifts?.map((s) => s.name).join(", ")}
-                </p>
-                <p className="mt-2 text-xs opacity-75">
-                  Valid till: {new Date(activeMembership.expiryDate).toLocaleDateString()} (
-                  {daysLeft} day(s) left)
-                </p>
-              </>
-            )}
-            <a
-              href={whatsappLink}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="mt-4 inline-block rounded-md bg-white px-4 py-2 text-sm font-medium text-green-700 hover:bg-green-50"
-            >
-              📲 Share via WhatsApp
-            </a>
+          {/* Digital Library Card */}
+          <div className="rounded-xl bg-gradient-to-br from-primary to-blue-700 p-6 text-white shadow-md flex flex-col justify-between">
+            <div>
+              <p className="text-xs uppercase tracking-wider opacity-80 font-semibold">DIGITAL LIBRARY ID</p>
+              <h2 className="mt-2 text-2xl font-bold">{fullName}</h2>
+              <div className="mt-3 space-y-1 text-sm opacity-90">
+                <p><span className="font-semibold">Card No:</span> {student.libraryCardNumber}</p>
+                <p><span className="font-semibold">Phone:</span> {user?.phone || "-"}</p>
+                {activeMembership && (
+                  <>
+                    <p><span className="font-semibold">Seat No:</span> {activeMembership.seatNumber}</p>
+                    <p>
+                      <span className="font-semibold">Shift(s):</span>{" "}
+                      {activeMembership.shifts?.map((s) => s.name).join(", ") || "-"}
+                    </p>
+                    <p className="mt-3 text-xs opacity-80">
+                      Valid till: {new Date(activeMembership.expiryDate).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" })}{" "}
+                      ({daysLeft} day(s) left)
+                    </p>
+                  </>
+                )}
+              </div>
+            </div>
+            <div className="mt-6">
+              <a
+                href={whatsappLink}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 rounded-lg bg-white px-4 py-2.5 text-sm font-semibold text-green-700 shadow-sm transition hover:bg-green-50"
+              >
+                📲 Share via WhatsApp
+              </a>
+            </div>
           </div>
 
-          {/* Profile info */}
-          <div className="rounded-xl bg-white p-5 shadow-sm">
-            <h3 className="mb-3 font-semibold">Profile Details</h3>
-            <dl className="space-y-2 text-sm">
+          {/* Profile Details Card */}
+          <div className="rounded-xl bg-white p-6 shadow-sm border border-gray-100">
+            <div className="mb-4 flex items-center justify-between border-b border-gray-100 pb-3">
+              <h3 className="font-semibold text-gray-800">Profile Details</h3>
+              <button
+                onClick={openEdit}
+                className="rounded-md bg-blue-50 px-3 py-1 text-xs font-semibold text-primary hover:bg-blue-100 transition"
+              >
+                ✏️ Edit Profile
+              </button>
+            </div>
+            <dl className="space-y-2.5 text-sm">
               <Row label="Email" value={user?.email || "Not provided"} />
+              <Row label="Aadhar Card" value={student.aadharNumber || "Not provided"} />
               <Row label="Parent Name" value={student.parentName || "-"} />
               <Row label="Parent Phone" value={student.parentPhone || "-"} />
               <Row label="Education" value={student.education || "-"} />
               <Row label="Address" value={student.address || "-"} />
-              <Row label="Status" value={student.status} />
+              <Row label="Status" value={student.status} isStatus />
             </dl>
           </div>
         </div>
 
-        {/* Password reset */}
-        <div className="mt-6 rounded-xl bg-white p-5 shadow-sm">
-          <h3 className="mb-2 font-semibold">Login Credentials</h3>
-          <p className="mb-3 text-sm text-gray-500">
+        {/* Password Reset & Login Credentials */}
+        <div className="mt-6 rounded-xl bg-white p-6 shadow-sm border border-gray-100">
+          <h3 className="mb-1 font-semibold text-gray-800">Login Credentials</h3>
+          <p className="mb-4 text-sm text-gray-500">
             For security, the original password can't be shown again. Reset it to generate a new one
-            (auto-emailed if the student has an email on file).
+            (auto-emailed if student email is on file).
           </p>
           <button
             onClick={handleResetPassword}
             disabled={resetting}
-            className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-60"
+            className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-60 transition"
           >
-            {resetting ? "Resetting..." : "Reset Password"}
+            {resetting ? "Generating..." : "Reset Password"}
           </button>
 
           {newCredentials && (
-            <div className="mt-4 rounded-md bg-green-50 p-4 text-sm text-green-800">
-              ✅ New password generated — share this now, it won't be shown again:
-              <br />
-              Phone: <strong>{newCredentials.phone}</strong> | Password:{" "}
-              <strong>{newCredentials.password}</strong>
-              {shareInfo.wifi.ssid && (
-                <>
-                  <br />
-                  Wi-Fi: <strong>{shareInfo.wifi.ssid}</strong>
-                  {shareInfo.wifi.password && (
-                    <>
-                      {" "}
-                      | Wi-Fi password: <strong>{shareInfo.wifi.password}</strong>
-                    </>
-                  )}
-                </>
-              )}
+            <div className="mt-4 rounded-lg bg-green-50 p-4 border border-green-200 text-sm text-green-900">
+              <p className="font-semibold text-green-900">✅ New password generated — share this now:</p>
+              <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-2 bg-white p-3 rounded border border-green-100 text-gray-800 font-mono text-xs">
+                <p>Phone: <strong>{newCredentials.phone}</strong></p>
+                <p>Password: <strong>{newCredentials.password}</strong></p>
+                {shareInfo.wifi.ssid && (
+                  <>
+                    <p>Wi-Fi SSID: <strong>{shareInfo.wifi.ssid}</strong></p>
+                    <p>Wi-Fi Pass: <strong>{shareInfo.wifi.password || "-"}</strong></p>
+                  </>
+                )}
+              </div>
               <div className="mt-3 flex flex-wrap gap-3">
                 <a
                   href={buildWhatsappLink(newCredentials.phone, credentialsMessage)}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="rounded-md bg-green-600 px-4 py-2 text-sm font-semibold text-white hover:bg-green-700"
+                  className="rounded-md bg-green-600 px-4 py-2 text-sm font-semibold text-white hover:bg-green-700 transition"
                 >
                   📲 Send login + Wi-Fi on WhatsApp
                 </a>
                 <button
                   type="button"
                   onClick={handleCopyMessage}
-                  className="rounded-md border border-green-300 bg-white px-4 py-2 text-sm font-medium text-green-800 hover:bg-green-100"
+                  className="rounded-md border border-green-300 bg-white px-4 py-2 text-sm font-medium text-green-800 hover:bg-green-100 transition"
                 >
                   Copy message
                 </button>
@@ -241,43 +290,176 @@ const StudentDetail = () => {
           )}
         </div>
 
-        {/* Payment history */}
-        <div className="mt-6 rounded-xl bg-white p-5 shadow-sm">
-          <h3 className="mb-3 font-semibold">Payment History</h3>
-          {transactions.length === 0 ? (
-            <p className="text-sm text-gray-500">No transactions yet.</p>
+        {/* Fee Receipts & Payment History */}
+        <div className="mt-6 rounded-xl bg-white p-6 shadow-sm border border-gray-100">
+          <h3 className="mb-4 font-semibold text-gray-800">Fee Receipts & Payment History</h3>
+          {!transactions || transactions.length === 0 ? (
+            <p className="text-sm text-gray-500 py-4 text-center">No payment history found for this student.</p>
           ) : (
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-gray-100 text-left text-xs uppercase text-gray-500">
-                  <th className="py-2">Receipt</th>
-                  <th className="py-2">Amount</th>
-                  <th className="py-2">Method</th>
-                  <th className="py-2">Date</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100">
-                {transactions.map((t) => (
-                  <tr key={t._id}>
-                    <td className="py-2">{t.receiptNumber}</td>
-                    <td className="py-2">₹{t.amount}</td>
-                    <td className="py-2 capitalize">{t.paymentMethod}</td>
-                    <td className="py-2">{new Date(t.createdAt).toLocaleDateString()}</td>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead>
+                  <tr className="border-b border-gray-200 bg-gray-50 text-xs font-semibold uppercase text-gray-600">
+                    <th className="py-3 px-4">Receipt No</th>
+                    <th className="py-3 px-4">Amount</th>
+                    <th className="py-3 px-4">Method</th>
+                    <th className="py-3 px-4">Date</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-gray-100">
+                  {transactions.map((t) => (
+                    <tr key={t._id} className="hover:bg-gray-50 transition">
+                      <td className="py-3 px-4 font-mono font-medium text-gray-900">{t.receiptNumber}</td>
+                      <td className="py-3 px-4 font-semibold text-green-600">₹{t.amount}</td>
+                      <td className="py-3 px-4 capitalize text-gray-700">{t.paymentMethod}</td>
+                      <td className="py-3 px-4 text-gray-500">
+                        {new Date(t.createdAt).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" })}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </div>
+
+        {/* Edit Profile Modal */}
+        {showEdit && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+            <div className="w-full max-w-lg rounded-xl bg-white p-6 shadow-2xl">
+              <div className="mb-4 flex items-center justify-between border-b pb-3">
+                <h3 className="text-lg font-bold text-gray-900">Edit Student Profile</h3>
+                <button onClick={() => setShowEdit(false)} className="text-gray-400 hover:text-gray-600">✕</button>
+              </div>
+
+              <form onSubmit={handleEditSubmit} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-gray-700">First Name *</label>
+                  <input
+                    name="firstName"
+                    required
+                    value={editForm.firstName}
+                    onChange={handleEditChange}
+                    className="w-full rounded border border-gray-300 px-3 py-1.5 text-sm focus:border-primary focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-gray-700">Last Name</label>
+                  <input
+                    name="lastName"
+                    value={editForm.lastName}
+                    onChange={handleEditChange}
+                    className="w-full rounded border border-gray-300 px-3 py-1.5 text-sm focus:border-primary focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-gray-700">Phone *</label>
+                  <input
+                    name="phone"
+                    required
+                    maxLength="10"
+                    value={editForm.phone}
+                    onChange={handleEditChange}
+                    className="w-full rounded border border-gray-300 px-3 py-1.5 text-sm focus:border-primary focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-gray-700">Email</label>
+                  <input
+                    name="email"
+                    type="email"
+                    value={editForm.email}
+                    onChange={handleEditChange}
+                    className="w-full rounded border border-gray-300 px-3 py-1.5 text-sm focus:border-primary focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-gray-700">Parent Name</label>
+                  <input
+                    name="parentName"
+                    value={editForm.parentName}
+                    onChange={handleEditChange}
+                    className="w-full rounded border border-gray-300 px-3 py-1.5 text-sm focus:border-primary focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-gray-700">Parent Phone</label>
+                  <input
+                    name="parentPhone"
+                    maxLength="10"
+                    value={editForm.parentPhone}
+                    onChange={handleEditChange}
+                    className="w-full rounded border border-gray-300 px-3 py-1.5 text-sm focus:border-primary focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-gray-700">Education</label>
+                  <input
+                    name="education"
+                    value={editForm.education}
+                    onChange={handleEditChange}
+                    className="w-full rounded border border-gray-300 px-3 py-1.5 text-sm focus:border-primary focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-gray-700">Aadhar Number</label>
+                  <input
+                    name="aadharNumber"
+                    maxLength="12"
+                    value={editForm.aadharNumber}
+                    onChange={handleEditChange}
+                    className="w-full rounded border border-gray-300 px-3 py-1.5 text-sm focus:border-primary focus:outline-none"
+                  />
+                </div>
+
+                <div className="col-span-full">
+                  <label className="mb-1 block text-xs font-medium text-gray-700">Address</label>
+                  <textarea
+                    name="address"
+                    rows="2"
+                    value={editForm.address}
+                    onChange={handleEditChange}
+                    className="w-full rounded border border-gray-300 px-3 py-1.5 text-sm focus:border-primary focus:outline-none"
+                  />
+                </div>
+
+                <div className="col-span-full mt-3 flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowEdit(false)}
+                    className="rounded border border-gray-300 px-4 py-2 text-sm text-gray-600 hover:bg-gray-50"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={updating}
+                    className="rounded bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
+                  >
+                    {updating ? "Saving..." : "Save Changes"}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
 };
 
-const Row = ({ label, value }) => (
-  <div className="flex justify-between border-b border-gray-50 pb-1">
+const Row = ({ label, value, isStatus }) => (
+  <div className="flex justify-between border-b border-gray-50 pb-1.5">
     <dt className="text-gray-500">{label}</dt>
-    <dd className="font-medium text-gray-800">{value}</dd>
+    <dd className={`font-medium ${isStatus ? (value === "active" ? "text-green-600 font-bold capitalize" : "text-red-500 font-bold capitalize") : "text-gray-800"}`}>
+      {value}
+    </dd>
   </div>
 );
 

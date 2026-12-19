@@ -4,7 +4,7 @@ import { useSelector } from "react-redux";
 import axiosInstance from "../utils/axiosInstance";
 import Footer from "../components/Footer";
 
-const REQUEST_TIMEOUT_MS = 60000; // give up after 15s so the page never hangs forever
+const REQUEST_TIMEOUT_MS = 60000; // give up after 60s so the page never hangs forever
 
 /* ---------- Small helpers (design only, no data changes) ---------- */
 
@@ -172,18 +172,25 @@ const Home = () => {
   const [slide, setSlide] = useState(0);
   const { user, isAuthenticated, isCheckingAuth } = useSelector((state) => state.auth);
 
-  // Main page content — the page appears as soon as THIS arrives
-  const loadContent = useCallback(async () => {
+  // Main page content with automatic retry (handles Render free-tier cold start / sleep wakeup)
+  const loadContent = useCallback(async (retries = 3, delay = 3000) => {
     setLoading(true);
     setError(false);
-    try {
-      const res = await axiosInstance.get("/content", { timeout: REQUEST_TIMEOUT_MS });
-      setContent(res.data.data);
-    } catch (err) {
-      console.error(err);
-      setError(true);
-    } finally {
-      setLoading(false);
+    for (let attempt = 1; attempt <= retries; attempt++) {
+      try {
+        const res = await axiosInstance.get("/content", { timeout: REQUEST_TIMEOUT_MS });
+        setContent(res.data.data);
+        setLoading(false);
+        return;
+      } catch (err) {
+        console.error(`Attempt ${attempt} failed:`, err);
+        if (attempt === retries) {
+          setError(true);
+          setLoading(false);
+        } else {
+          await new Promise((resolve) => setTimeout(resolve, delay));
+        }
+      }
     }
   }, []);
 

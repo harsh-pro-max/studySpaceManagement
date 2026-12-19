@@ -5,6 +5,7 @@ import { Toaster } from "react-hot-toast";
 
 import { checkAuth } from "./store/authSlice";
 import ProtectedRoute from "./components/ProtectedRoute";
+import axiosInstance from "./utils/axiosInstance";
 
 import Home from "./pages/Home";
 import Login from "./pages/Login";
@@ -24,6 +25,13 @@ function App() {
 
   useEffect(() => {
     dispatch(checkAuth());
+
+    // Ping backend every 4 minutes to keep Render free-tier & DB awake
+    const pingInterval = setInterval(() => {
+      axiosInstance.get("/ping").catch(() => {});
+    }, 4 * 60 * 1000);
+
+    return () => clearInterval(pingInterval);
   }, [dispatch]);
 
   return (

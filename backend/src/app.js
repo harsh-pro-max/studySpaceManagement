@@ -9,6 +9,7 @@ import adminRoutes from "./routes/admin.routes.js";
 import studentRoutes from "./routes/student.routes.js";
 import contentRoutes from "./routes/content.routes.js";
 import errorMiddleware from "./middleware/error.middleware.js";
+import User from "./models/User.model.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -41,6 +42,16 @@ app.use(cookieParser());
 
 app.get("/api/health", (req, res) => {
   res.status(200).json({ status: "ok", message: "Library Management API is running" });
+});
+
+// Keep-alive ping route that queries DB to prevent Render free-tier sleep timeout
+app.get("/api/ping", async (req, res) => {
+  try {
+    await User.findOne().select("_id");
+    res.status(200).json({ success: true, message: "Pong! Database and server are awake." });
+  } catch (err) {
+    res.status(500).json({ success: false, message: "DB ping failed", error: err.message });
+  }
 });
 
 app.use("/api/auth", authRoutes);

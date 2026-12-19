@@ -47,6 +47,7 @@ export const registerStudent = asyncHandler(async (req, res) => {
       parentPhone,
       address,
       education,
+      aadharNumber,
       seatNumber,
       shiftIds,
       paymentMethod,
@@ -116,6 +117,7 @@ export const registerStudent = asyncHandler(async (req, res) => {
       parentPhone,
       address,
       education,
+      aadharNumber: aadharNumber || "",
       status: "active",
     }], { session });
 
@@ -555,6 +557,36 @@ export const updateStudentStatus = asyncHandler(async (req, res) => {
   if (!student) throw new ApiError(404, "Student not found");
 
   return res.status(200).json(new ApiResponse(200, student, "Status updated"));
+});
+
+/**
+ * ADMIN: Update student personal details (Name, Phone, Email, Parent info, Address, Education, Aadhar)
+ */
+export const updateStudent = asyncHandler(async (req, res) => {
+  const { studentId } = req.params;
+  const { firstName, lastName, phone, email, parentName, parentPhone, address, education, aadharNumber } = req.body;
+
+  const student = await Student.findById(studentId);
+  if (!student) throw new ApiError(404, "Student not found");
+
+  const user = await User.findById(student.userId);
+  if (!user) throw new ApiError(404, "User account not found");
+
+  if (firstName !== undefined) user.firstName = firstName;
+  if (lastName !== undefined) user.lastName = lastName;
+  if (phone !== undefined) user.phone = phone;
+  if (email !== undefined) user.email = email || undefined;
+  await user.save();
+
+  if (parentName !== undefined) student.parentName = parentName;
+  if (parentPhone !== undefined) student.parentPhone = parentPhone;
+  if (address !== undefined) student.address = address;
+  if (education !== undefined) student.education = education;
+  if (aadharNumber !== undefined) student.aadharNumber = aadharNumber;
+  await student.save();
+
+  const updatedStudent = await Student.findById(studentId).populate("userId");
+  return res.status(200).json(new ApiResponse(200, updatedStudent, "Student details updated successfully"));
 });
 
 // Permanently delete a student and everything linked to them
