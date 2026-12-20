@@ -2,8 +2,19 @@ import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import axiosInstance from "../utils/axiosInstance";
 import Navbar from "../components/Navbar";
+import { useTheme } from "../context/ThemeContext";
 
 const Settings = () => {
+  const { theme, changeTheme, layout, changeLayout } = useTheme();
+
+  const themes = [
+    "light", "dark", "cupcake", "bumblebee", "emerald", "corporate", "synthwave",
+    "retro", "cyberpunk", "valentine", "halloween", "garden", "forest", "aqua",
+    "lofi", "pastel", "fantasy", "wireframe", "black", "luxury", "dracula",
+    "cmyk", "autumn", "business", "acid", "lemonade", "night", "coffee", "winter", "dim", "nord", "sunset"
+  ];
+
+  const layouts = ["modern", "minimal", "bold"];
   // Password change
   const [pwForm, setPwForm] = useState({ currentPassword: "", newPassword: "" });
   const [changingPw, setChangingPw] = useState(false);
@@ -100,14 +111,57 @@ const Settings = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen bg-base-200 transition-colors duration-300">
       <Navbar />
       <div className="mx-auto max-w-2xl space-y-6 p-6">
-        <h2 className="text-xl font-semibold">Settings</h2>
+        <h2 className="text-xl font-semibold text-base-content">Settings</h2>
+
+        {/* Appearance Settings */}
+        <div className="rounded-xl bg-base-100 p-5 shadow-sm border border-base-300">
+          <h3 className="mb-3 font-semibold text-base-content">Appearance</h3>
+
+          <div className="mb-6">
+            <p className="mb-3 text-sm opacity-70 text-base-content">Theme</p>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              {themes.map((t) => (
+                <button
+                  key={t}
+                  onClick={() => changeTheme(t)}
+                  className={`px-3 py-2 text-xs font-bold rounded-lg border transition-all ${
+                    theme === t
+                      ? "border-primary bg-primary text-primary-content shadow-md scale-105"
+                      : "border-base-300 bg-base-200 hover:bg-base-300 text-base-content"
+                  }`}
+                >
+                  {t.charAt(0).toUpperCase() + t.slice(1)}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <p className="mb-3 text-sm opacity-70 text-base-content">Layout</p>
+            <div className="grid grid-cols-3 gap-2">
+              {layouts.map((l) => (
+                <button
+                  key={l}
+                  onClick={() => changeLayout(l)}
+                  className={`px-3 py-2 text-sm font-bold rounded-lg border transition-all ${
+                    layout === l
+                      ? "border-secondary bg-secondary text-secondary-content shadow-md scale-105"
+                      : "border-base-300 bg-base-200 hover:bg-base-300 text-base-content"
+                  }`}
+                >
+                  {l.charAt(0).toUpperCase() + l.slice(1)}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
 
         {/* Change Password */}
-        <div className="rounded-xl bg-white p-5 shadow-sm">
-          <h3 className="mb-3 font-semibold">Change Password</h3>
+        <div className="rounded-xl bg-base-100 p-5 shadow-sm border border-base-300">
+          <h3 className="mb-3 font-semibold text-base-content">Change Password</h3>
           <form onSubmit={handleChangePassword} className="space-y-3">
             <input
               type="password"
@@ -116,7 +170,7 @@ const Settings = () => {
               onChange={handlePwChange}
               placeholder="Current password"
               required
-              className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
+              className="input input-bordered w-full rounded-md text-sm bg-base-100 text-base-content"
             />
             <input
               type="password"
@@ -125,12 +179,12 @@ const Settings = () => {
               onChange={handlePwChange}
               placeholder="New password (min 6 characters)"
               required
-              className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
+              className="input input-bordered w-full rounded-md text-sm bg-base-100 text-base-content"
             />
             <button
               type="submit"
               disabled={changingPw}
-              className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-60"
+              className="btn btn-primary w-full sm:w-auto"
             >
               {changingPw ? "Changing..." : "Change Password"}
             </button>
@@ -138,28 +192,28 @@ const Settings = () => {
         </div>
 
         {/* WiFi Settings */}
-        <div className="rounded-xl bg-white p-5 shadow-sm">
-          <h3 className="mb-3 font-semibold">WiFi Settings</h3>
-          <p className="mb-3 text-sm text-gray-500">Shown to students only while their membership is active.</p>
+        <div className="rounded-xl bg-base-100 p-5 shadow-sm border border-base-300">
+          <h3 className="mb-3 font-semibold text-base-content">WiFi Settings</h3>
+          <p className="mb-3 text-sm text-base-content opacity-70">Shown to students only while their membership is active.</p>
           <form onSubmit={handleSaveWifi} className="space-y-3">
             <input
               name="wifiSsid"
               value={wifi.wifiSsid}
               onChange={handleWifiChange}
               placeholder="WiFi SSID"
-              className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
+              className="input input-bordered w-full text-sm bg-base-100 text-base-content"
             />
             <input
               name="wifiPassword"
               value={wifi.wifiPassword}
               onChange={handleWifiChange}
               placeholder="WiFi Password"
-              className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
+              className="input input-bordered w-full text-sm bg-base-100 text-base-content"
             />
             <button
               type="submit"
               disabled={savingWifi}
-              className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-60"
+              className="btn btn-primary"
             >
               {savingWifi ? "Saving..." : "Save WiFi Settings"}
             </button>
@@ -167,8 +221,8 @@ const Settings = () => {
         </div>
 
         {/* Register New Staff */}
-        <div className="rounded-xl bg-white p-5 shadow-sm">
-          <h3 className="mb-3 font-semibold">Register New Staff</h3>
+        <div className="rounded-xl bg-base-100 p-5 shadow-sm border border-base-300">
+          <h3 className="mb-3 font-semibold text-base-content">Register New Staff</h3>
           <form onSubmit={handleCreateStaff} className="grid grid-cols-2 gap-3">
             <input
               name="firstName"
@@ -176,14 +230,14 @@ const Settings = () => {
               onChange={handleStaffChange}
               placeholder="First name"
               required
-              className="rounded-md border border-gray-300 px-3 py-2 text-sm"
+              className="input input-bordered w-full text-sm bg-base-100 text-base-content"
             />
             <input
               name="lastName"
               value={staffForm.lastName}
               onChange={handleStaffChange}
               placeholder="Last name"
-              className="rounded-md border border-gray-300 px-3 py-2 text-sm"
+              className="input input-bordered w-full text-sm bg-base-100 text-base-content"
             />
             <input
               name="phone"
@@ -191,7 +245,7 @@ const Settings = () => {
               onChange={handleStaffChange}
               placeholder="Phone"
               required
-              className="rounded-md border border-gray-300 px-3 py-2 text-sm"
+              className="input input-bordered w-full text-sm bg-base-100 text-base-content"
             />
             <input
               name="email"
@@ -199,7 +253,7 @@ const Settings = () => {
               value={staffForm.email}
               onChange={handleStaffChange}
               placeholder="Email (optional)"
-              className="rounded-md border border-gray-300 px-3 py-2 text-sm"
+              className="input input-bordered w-full text-sm bg-base-100 text-base-content"
             />
             <input
               name="password"
@@ -208,30 +262,30 @@ const Settings = () => {
               onChange={handleStaffChange}
               placeholder="Password"
               required
-              className="col-span-2 rounded-md border border-gray-300 px-3 py-2 text-sm"
+              className="input input-bordered col-span-2 text-sm bg-base-100 text-base-content"
             />
             <button
               type="submit"
               disabled={creatingStaff}
-              className="col-span-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-60"
+              className="btn btn-primary col-span-2"
             >
               {creatingStaff ? "Creating..." : "+ Add Staff"}
             </button>
           </form>
 
           {staffList.length > 0 && (
-            <div className="mt-4 border-t border-gray-100 pt-4">
-              <h4 className="mb-2 text-sm font-medium text-gray-600">Existing staff/admin accounts</h4>
-              <ul className="space-y-2 text-sm text-gray-700">
+            <div className="mt-4 border-t border-base-300 pt-4">
+              <h4 className="mb-2 text-sm font-medium text-base-content opacity-70">Existing staff/admin accounts</h4>
+              <ul className="space-y-2 text-sm text-base-content">
                 {staffList.map((s) => (
-                  <li key={s._id} className="flex items-center justify-between rounded-lg bg-gray-50 px-3 py-2">
+                  <li key={s._id} className="flex items-center justify-between rounded-lg bg-base-200 px-3 py-2 border border-base-300">
                     <div>
-                      <span className="font-medium text-gray-900">{s.firstName} {s.lastName}</span>
-                      <span className="ml-2 text-gray-500">— {s.phone} {s.email ? `(${s.email})` : ""}</span>
+                      <span className="font-bold">{s.firstName} {s.lastName}</span>
+                      <span className="ml-2 opacity-70">— {s.phone} {s.email ? `(${s.email})` : ""}</span>
                     </div>
                     <button
                       onClick={() => handleDeleteStaff(s._id)}
-                      className="rounded bg-red-50 px-2.5 py-1 text-xs font-medium text-red-600 hover:bg-red-100 transition"
+                      className="btn btn-ghost btn-xs text-error hover:bg-error/10"
                     >
                       Remove
                     </button>

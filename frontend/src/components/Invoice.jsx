@@ -1,5 +1,4 @@
 import React, { useRef, useEffect, useState } from "react";
-import { useReactToPrint } from "react-to-print";
 import axiosInstance from "../utils/axiosInstance";
 
 const Invoice = ({ student, membership, transaction, onClose }) => {
@@ -10,11 +9,8 @@ const Invoice = ({ student, membership, transaction, onClose }) => {
     const fetchContent = async () => {
       try {
         const res = await axiosInstance.get("/content");
-        console.log("API Content Response:", res.data); // Debug log
         const contentData = res.data.data || res.data;
-        if (contentData) {
-          setContent(contentData);
-        }
+        if (contentData) setContent(contentData);
       } catch (err) {
         console.error("Failed to load library name");
       }
@@ -22,9 +18,10 @@ const Invoice = ({ student, membership, transaction, onClose }) => {
     fetchContent();
   }, []);
 
-  const handlePrint = useReactToPrint({
-    content: () => componentRef.current,
-  });
+  const handlePrint = () => {
+    window.print();
+  };
+
 
   const shareOnWhatsApp = () => {
     const text = `*${content.libraryName} Invoice*\n\nReceipt: ${transaction.receiptNumber}\nStudent: ${student.userId.firstName} ${student.userId.lastName}\nAmount: ₹${transaction.amount}\nDate: ${new Date(transaction.createdAt).toLocaleDateString()}\n\nThank you for choosing ${content.libraryName}!`;
@@ -32,9 +29,9 @@ const Invoice = ({ student, membership, transaction, onClose }) => {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-      <div className="w-full max-w-2xl rounded-xl bg-white p-6 shadow-2xl">
-        <div ref={componentRef} className="p-8 border border-gray-200">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 print:bg-white print:p-0">
+      <div className="w-full max-w-2xl rounded-xl bg-white p-6 shadow-2xl print:shadow-none print:w-full print:max-w-none">
+        <div ref={componentRef} className="p-8 border border-gray-200 print:border-none">
           <div className="flex justify-between items-start mb-8">
             <div>
               <h1 className="text-3xl font-bold text-primary">{content.libraryName}</h1>
