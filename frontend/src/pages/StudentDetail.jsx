@@ -3,6 +3,7 @@ import { useParams, useNavigate, Link } from "react-router-dom";
 import toast from "react-hot-toast";
 import axiosInstance from "../utils/axiosInstance";
 import { fetchShareInfo, buildCredentialsMessage, buildWhatsappLink } from "../utils/whatsappMessage";
+import Invoice from "../components/Invoice";
 import Navbar from "../components/Navbar";
 
 const StudentDetail = () => {
@@ -14,6 +15,9 @@ const StudentDetail = () => {
   const [deleting, setDeleting] = useState(false);
   const [newCredentials, setNewCredentials] = useState(null);
   const [shareInfo, setShareInfo] = useState({ libraryName: "Study Space", wifi: { ssid: "", password: "" } });
+
+  // Invoice Modal
+  const [selectedInvoice, setSelectedInvoice] = useState(null);
 
   // Edit Modal State
   const [showEdit, setShowEdit] = useState(false);
@@ -390,8 +394,9 @@ const StudentDetail = () => {
                   <tr className="border-b border-gray-200 bg-gray-50 text-xs font-semibold uppercase text-gray-600">
                     <th className="py-3 px-4">Receipt No</th>
                     <th className="py-3 px-4">Amount</th>
-                    <th className="py-3 px-4">Method</th>
+                                        <th className="py-3 px-4">Method</th>
                     <th className="py-3 px-4">Date</th>
+                    <th className="py-3 px-4 text-center">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
@@ -402,6 +407,14 @@ const StudentDetail = () => {
                       <td className="py-3 px-4 capitalize text-gray-700">{t.paymentMethod}</td>
                       <td className="py-3 px-4 text-gray-500">
                         {new Date(t.createdAt).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" })}
+                      </td>
+                      <td className="py-3 px-4 text-center space-x-2">
+                        <button
+                          onClick={() => setSelectedInvoice({ student, activeMembership, transaction: t })}
+                          className="text-primary hover:text-blue-800 font-semibold text-xs"
+                        >
+                          🖨️ Invoice
+                        </button>
                       </td>
                     </tr>
                   ))}
@@ -683,6 +696,14 @@ const StudentDetail = () => {
               </form>
             </div>
           </div>
+        )}
+        {selectedInvoice && (
+          <Invoice
+            student={selectedInvoice.student}
+            membership={selectedInvoice.activeMembership}
+            transaction={selectedInvoice.transaction}
+            onClose={() => setSelectedInvoice(null)}
+          />
         )}
       </div>
     </div>

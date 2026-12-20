@@ -39,7 +39,7 @@ const contentSchema = new mongoose.Schema(
       type: String,
       default: "",
     },
-    contactAddress: {
+        contactAddress: {
       type: String,
       default: "Bhabhua, Bihar",
     },

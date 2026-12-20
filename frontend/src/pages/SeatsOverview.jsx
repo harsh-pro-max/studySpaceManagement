@@ -82,8 +82,12 @@ const SeatsOverview = () => {
   const seatColor = (seat) => {
     if (seat.isBlocked) return "bg-gray-300 text-gray-600";
     if (seat.occupiedShifts.length === 0) return "bg-green-100 text-green-800 border-green-300";
+
+    // If expiring soon (within 3 days), show yellow
+    if (seat.isExpiringSoon) return "bg-yellow-200 text-yellow-900 border-yellow-400";
+
     if (seat.isFullyOccupied) return "bg-red-100 text-red-800 border-red-300";
-    return "bg-yellow-100 text-yellow-800 border-yellow-300"; // partially occupied (some shifts free)
+    return "bg-yellow-100 text-yellow-800 border-yellow-300"; // partially occupied
   };
 
   // Builds a per-shift status list for the selected seat: who (if anyone) holds each shift
@@ -159,7 +163,7 @@ const SeatsOverview = () => {
           {/* Legend */}
           <div className="ml-auto flex gap-4 text-xs text-gray-500">
             <span className="flex items-center gap-1"><span className="h-3 w-3 rounded bg-green-100 border border-green-300"></span>Free</span>
-            <span className="flex items-center gap-1"><span className="h-3 w-3 rounded bg-yellow-100 border border-yellow-300"></span>Partially booked</span>
+            <span className="flex items-center gap-1"><span className="h-3 w-3 rounded bg-yellow-200 border border-yellow-400"></span>Expiring Soon</span>
             <span className="flex items-center gap-1"><span className="h-3 w-3 rounded bg-red-100 border border-red-300"></span>Fully booked</span>
             <span className="flex items-center gap-1"><span className="h-3 w-3 rounded bg-gray-300"></span>Blocked</span>
           </div>

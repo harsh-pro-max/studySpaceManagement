@@ -245,6 +245,22 @@ export const deleteShift = asyncHandler(async (req, res) => {
  * Dashboard stats: totals + today's revenue + all-time revenue + current occupancy
  */
 export const getDashboardStats = asyncHandler(async (req, res) => {
+  const now = new Date();
+
+  // SYNC STEP: Mark memberships as 'expired' if date passed
+  await Membership.updateMany(
+    { status: "active", expiryDate: { $lte: now } },
+    { status: "expired" }
+  );
+
+  // Note: Student status update is tricky because one student could have multiple memberships (history).
+  // But we can mark students as 'expired' if they have NO active memberships left and are currently 'active'.
+  const activeStudentIds = await Membership.distinct("studentId", { status: "active", expiryDate: { $gt: now } });
+  await Student.updateMany(
+    { _id: { $nin: activeStudentIds }, status: "active" },
+    { status: "expired" }
+  );
+
   const totalStudents = await Student.countDocuments();
   const activeStudents = await Student.countDocuments({ status: "active" });
 
@@ -257,7 +273,17 @@ export const getDashboardStats = asyncHandler(async (req, res) => {
   const allTransactions = await Transaction.find();
   const totalRevenue = allTransactions.reduce((sum, t) => sum + t.amount, 0);
 
-  const occupiedSeats = await Membership.distinct("seatNumber", { status: "active" });
+  // Count occupied seats based on ACTIVE, NON-EXPIRED memberships where student is not blocked/expired
+  const activeMemberships = await Membership.find({
+    status: "active",
+    expiryDate: { $gt: now },
+  }).populate("studentId");
+
+  const validMemberships = activeMemberships.filter((m) => {
+    return m.studentId && m.studentId.status === "active";
+  });
+
+  const occupiedSeatsCount = new Set(validMemberships.map((m) => m.seatNumber)).size;
   const totalSeats = await Seat.countDocuments();
 
   return res.status(200).json(
@@ -266,7 +292,7 @@ export const getDashboardStats = asyncHandler(async (req, res) => {
       activeStudents,
       revenueToday,
       totalRevenue,
-      occupiedSeatsCount: occupiedSeats.length,
+      occupiedSeatsCount,
       totalSeats,
     })
   );
@@ -274,7 +300,7 @@ export const getDashboardStats = asyncHandler(async (req, res) => {
 
 /**
  * Seat layout with live occupancy — supports filtering by shift and availability.
- // Query params: shiftId (only show seats free/occupied for this shift), onlyAvailable (true/false)
+ * Added: Expiring soon indicator (within 3 days)
  */
 export const getSeatLayout = asyncHandler(async (req, res) => {
   const { shiftId, onlyAvailable } = req.query;
@@ -283,6 +309,8 @@ export const getSeatLayout = asyncHandler(async (req, res) => {
 
   // Find active memberships that haven't expired yet
   const now = new Date();
+  const threeDaysFromNow = new Date(now.getTime() + 3 * 24 * 60 * 60 * 1000);
+
   const activeMemberships = await Membership.find({
     status: "active",
     expiryDate: { $gt: now },
@@ -295,22 +323,23 @@ export const getSeatLayout = asyncHandler(async (req, res) => {
     const validMemberships = activeMemberships.filter((m) => {
       if (m.seatNumber !== seat.seatNumber) return false;
       const student = m.studentId;
-      // If student is blocked or expired, the seat is virtually free
       if (!student || student.status === "blocked" || student.status === "expired") {
         return false;
       }
       return true;
     });
 
+    const isExpiringSoon = validMemberships.some(m => new Date(m.expiryDate) <= threeDaysFromNow);
+
     const occupiedShifts = validMemberships.flatMap((m) =>
       m.shifts.map((s) => ({
         shiftId: s._id,
         shiftName: s.name,
+        expiryDate: m.expiryDate,
         studentName: `${m.studentId?.userId?.firstName || ""} ${m.studentId?.userId?.lastName || ""}`.trim(),
       }))
     );
 
-    // Is this specific seat free for the requested shift?
     const isFreeForRequestedShift = shiftId
       ? !occupiedShifts.some((o) => o.shiftId.toString() === shiftId)
       : null;
@@ -320,6 +349,7 @@ export const getSeatLayout = asyncHandler(async (req, res) => {
       isBlocked: seat.isBlocked,
       occupiedShifts,
       isFullyOccupied: validMemberships.length > 0,
+      isExpiringSoon,
       isFreeForRequestedShift,
     };
   });
@@ -362,108 +392,126 @@ export const renewMembership = asyncHandler(async (req, res) => {
   const { membershipId } = req.params;
   const { paymentMethod, months, seatNumber, shiftIds } = req.body;
 
-  const monthsCount = Number(months) > 0 ? Number(months) : 1;
+  const session = await mongoose.startSession();
+  session.startTransaction();
 
-  const membership = await Membership.findById(membershipId);
-  if (!membership) throw new ApiError(404, "Membership not found");
+  try {
+    const monthsCount = Number(months) > 0 ? Number(months) : 1;
 
-  // If seat or shifts are being changed, verify availability
-  const finalSeatNumber = seatNumber || membership.seatNumber;
-  const finalShiftIds = shiftIds || membership.shifts;
+    const membership = await Membership.findById(membershipId).session(session);
+    if (!membership) throw new ApiError(404, "Membership not found");
 
-  if (seatNumber || shiftIds) {
-    const existingActive = await Membership.findOne({
-      _id: { $ne: membershipId }, // Exclude current membership
-      studentId: { $ne: membership.studentId }, // Exclude any other memberships of the same student
-      seatNumber: finalSeatNumber,
-      status: "active",
-      shifts: { $in: finalShiftIds },
-      expiryDate: { $gt: new Date() },
-    }).populate("studentId");
+    // If seat or shifts are being changed, verify availability
+    const finalSeatNumber = seatNumber || membership.seatNumber;
+    const finalShiftIds = shiftIds || membership.shifts;
 
-    // Only block if the other student is actually active
-    if (existingActive && existingActive.studentId?.status === "active") {
-      throw new ApiError(409, "Selected seat/shift is already occupied by another active member");
+    if (seatNumber || shiftIds) {
+      const now = new Date();
+      const existingActive = await Membership.findOne({
+        _id: { $ne: membershipId },
+        studentId: { $ne: membership.studentId },
+        seatNumber: finalSeatNumber,
+        status: "active",
+        shifts: { $in: finalShiftIds },
+        expiryDate: { $gt: now },
+      }).populate("studentId").session(session);
+
+      if (existingActive && existingActive.studentId?.status === "active") {
+        throw new ApiError(409, "Selected seat/shift is already occupied by another active member");
+      }
     }
+
+    const shifts = await Shift.find({ _id: { $in: finalShiftIds } }).session(session);
+    const monthlyFee = shifts.reduce((sum, s) => sum + s.price, 0);
+    const amount = monthlyFee * monthsCount;
+
+    const now = new Date();
+    const baseDate = new Date(membership.expiryDate) > now ? new Date(membership.expiryDate) : now;
+    const newExpiry = new Date(baseDate.getTime() + monthsCount * THIRTY_DAYS_MS);
+
+    membership.expiryDate = newExpiry;
+    membership.seatNumber = finalSeatNumber;
+    membership.shifts = finalShiftIds;
+    membership.status = "active";
+    membership.isRenewed = true;
+    membership.totalAmountPaid += amount;
+    await membership.save({ session });
+
+    await Student.findByIdAndUpdate(membership.studentId, { status: "active" }).session(session);
+
+    let txnCount = await Transaction.countDocuments().session(session);
+    let receiptNumber = generateReceiptNumber(txnCount);
+    let txnExists = await Transaction.findOne({ receiptNumber }).session(session);
+    while (txnExists) {
+      txnCount++;
+      receiptNumber = generateReceiptNumber(txnCount);
+      txnExists = await Transaction.findOne({ receiptNumber }).session(session);
+    }
+
+    await Transaction.create([{
+      studentId: membership.studentId,
+      membershipId: membership._id,
+      amount,
+      paymentMethod: paymentMethod || "cash",
+      receiptNumber,
+    }], { session });
+
+    await session.commitTransaction();
+    session.endSession();
+
+    return res.status(200).json(new ApiResponse(200, membership, `Membership renewed for ${monthsCount} month(s)`));
+  } catch (error) {
+    if (session.inTransaction()) await session.abortTransaction();
+    session.endSession();
+    throw error;
   }
-
-  const shifts = await Shift.find({ _id: { $in: finalShiftIds } });
-  const monthlyFee = shifts.reduce((sum, s) => sum + s.price, 0);
-  const amount = monthlyFee * monthsCount;
-
-  // If membership is already expired, renew from TODAY.
-  // Otherwise, extend from the old expiry date.
-  const now = new Date();
-  const baseDate = new Date(membership.expiryDate) > now ? new Date(membership.expiryDate) : now;
-  const newExpiry = new Date(baseDate.getTime() + monthsCount * THIRTY_DAYS_MS);
-
-  membership.expiryDate = newExpiry;
-  membership.seatNumber = finalSeatNumber;
-  membership.shifts = finalShiftIds;
-  membership.status = "active";
-  membership.isRenewed = true;
-  membership.totalAmountPaid += amount;
-  await membership.save();
-
-  // Also ensure the student's status is set back to 'active'
-  await Student.findByIdAndUpdate(membership.studentId, { status: "active" });
-
-  // Handle unique receipt number for renewal too
-  let txnCount = await Transaction.countDocuments();
-  let receiptNumber = generateReceiptNumber(txnCount);
-  let txnExists = await Transaction.findOne({ receiptNumber });
-  while (txnExists) {
-    txnCount++;
-    receiptNumber = generateReceiptNumber(txnCount);
-    txnExists = await Transaction.findOne({ receiptNumber });
-  }
-
-  await Transaction.create([{
-    studentId: membership.studentId,
-    membershipId: membership._id,
-    amount,
-    paymentMethod: paymentMethod || "cash",
-    receiptNumber,
-  }]);
-
-  return res.status(200).json(new ApiResponse(200, membership, `Membership renewed for ${monthsCount} month(s)`));
 });
 
 /**
  * Update seat or shifts for an existing membership without renewing/extending time.
- * No transaction or payment is involved.
  */
 export const updateMembershipSeat = asyncHandler(async (req, res) => {
   const { membershipId } = req.params;
   const { seatNumber, shiftIds } = req.body;
 
-  if (!seatNumber || !shiftIds?.length) {
-    throw new ApiError(400, "seatNumber and shiftIds are required");
+  const session = await mongoose.startSession();
+  session.startTransaction();
+
+  try {
+    if (!seatNumber || !shiftIds?.length) {
+      throw new ApiError(400, "seatNumber and shiftIds are required");
+    }
+
+    const membership = await Membership.findById(membershipId).session(session);
+    if (!membership) throw new ApiError(404, "Membership not found");
+
+    const now = new Date();
+    const existingActive = await Membership.findOne({
+      _id: { $ne: membershipId },
+      studentId: { $ne: membership.studentId },
+      seatNumber: Number(seatNumber),
+      status: "active",
+      shifts: { $in: shiftIds },
+      expiryDate: { $gt: now },
+    }).populate("studentId").session(session);
+
+    if (existingActive && existingActive.studentId?.status === "active") {
+      throw new ApiError(409, "Selected seat/shift is already occupied by another active member");
+    }
+
+    membership.seatNumber = Number(seatNumber);
+    membership.shifts = shiftIds;
+    await membership.save({ session });
+
+    await session.commitTransaction();
+    session.endSession();
+
+    return res.status(200).json(new ApiResponse(200, membership, "Seat/Shifts updated successfully"));
+  } catch (error) {
+    if (session.inTransaction()) await session.abortTransaction();
+    session.endSession();
+    throw error;
   }
-
-  const membership = await Membership.findById(membershipId);
-  if (!membership) throw new ApiError(404, "Membership not found");
-
-  // Verify availability (exclude the current membership and the student's other records)
-  const existingActive = await Membership.findOne({
-    _id: { $ne: membershipId },
-    studentId: { $ne: membership.studentId },
-    seatNumber: Number(seatNumber),
-    status: "active",
-    shifts: { $in: shiftIds },
-    expiryDate: { $gt: new Date() },
-  }).populate("studentId");
-
-  if (existingActive && existingActive.studentId?.status === "active") {
-    throw new ApiError(409, "Selected seat/shift is already occupied by another active member");
-  }
-
-  // Update only seat and shifts
-  membership.seatNumber = Number(seatNumber);
-  membership.shifts = shiftIds;
-  await membership.save();
-
-  return res.status(200).json(new ApiResponse(200, membership, "Seat/Shifts updated successfully"));
 });
 
 /**
@@ -633,6 +681,47 @@ export const updateStudentStatus = asyncHandler(async (req, res) => {
     throw new ApiError(400, "Invalid status");
   }
 
+  // If trying to activate/unblock, verify validity and seat
+  if (status === "active") {
+    const student = await Student.findById(studentId);
+    if (!student) throw new ApiError(404, "Student not found");
+
+    const now = new Date();
+    // Check if student has any valid membership that hasn't actually expired yet
+    const activeMembership = await Membership.findOne({
+      studentId,
+      status: "active",
+      expiryDate: { $gt: now }
+    });
+
+    if (!activeMembership) {
+      throw new ApiError(400, "Cannot activate: No valid membership found. Please use the 'Renew' option instead.");
+    }
+
+    // If unblocking or re-activating, check seat availability
+    const existingActive = await Membership.findOne({
+      _id: { $ne: activeMembership._id },
+      seatNumber: activeMembership.seatNumber,
+      status: "active",
+      shifts: { $in: activeMembership.shifts },
+      expiryDate: { $gt: now },
+    }).populate("studentId");
+
+    if (existingActive && existingActive.studentId?.status === "active") {
+      throw new ApiError(409, `Cannot activate: Seat ${activeMembership.seatNumber} is now occupied by another student. Please change their seat/shift first.`);
+    }
+  }
+
+  // If manually marking as expired, terminate membership and clear seat
+  if (status === "expired") {
+    const now = new Date();
+    // Instead of just marking expired, we should handle the transition carefully
+    await Membership.updateMany(
+      { studentId, status: "active" },
+      { status: "expired" }
+    );
+  }
+
   const student = await Student.findByIdAndUpdate(studentId, { status }, { new: true });
   if (!student) throw new ApiError(404, "Student not found");
 
@@ -716,6 +805,8 @@ export const getAllStudents = asyncHandler(async (req, res) => {
       ? "blocked"
       : (daysLeft !== null && daysLeft < 0 ? "expired" : student.status);
 
+    const finalDaysLeft = (calculatedStatus === "expired") ? 0 : daysLeft;
+
     return {
       ...student,
       status: calculatedStatus,
@@ -726,7 +817,7 @@ export const getAllStudents = asyncHandler(async (req, res) => {
             seatNumber: membership.seatNumber,
             shifts: membership.shifts.map((s) => s.name),
             expiryDate: membership.expiryDate,
-            daysLeft,
+            daysLeft: finalDaysLeft,
             status: membership.status,
           }
         : null,

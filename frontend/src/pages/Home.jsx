@@ -538,7 +538,7 @@ const Home = () => {
 
         {/* Contact (show only if at least one contact detail exists) */}
         {hasContact && (
-          <section className="mb-24 mt-20">
+          <section className="mb-24 mt-4">
             <div className="overflow-hidden rounded-[2.5rem] bg-indigo-950 text-white shadow-2xl relative">
               <div className="absolute top-0 right-0 -mr-20 -mt-20 h-64 w-64 rounded-full bg-indigo-500/10 blur-3xl pointer-events-none" />
               <div className="absolute bottom-0 left-0 -ml-20 -mb-20 h-64 w-64 rounded-full bg-amber-500/10 blur-3xl pointer-events-none" />
