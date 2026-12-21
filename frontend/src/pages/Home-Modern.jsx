@@ -54,6 +54,7 @@ const HomeModern = () => {
   const [leaderboard, setLeaderboard] = useState(null);
   const [loading, setLoading] = useState(true);
   const [slide, setSlide] = useState(0);
+  const [aboutSlide, setAboutSlide] = useState(0);
   const { user, isAuthenticated } = useSelector((state) => state.auth);
 
   useEffect(() => {
@@ -74,6 +75,12 @@ const HomeModern = () => {
   useEffect(() => {
     if (galleryImages.length <= 1) return;
     const interval = setInterval(() => setSlide((prev) => (prev + 1) % galleryImages.length), 6000);
+    return () => clearInterval(interval);
+  }, [galleryImages.length]);
+
+  useEffect(() => {
+    if (galleryImages.length <= 1) return;
+    const interval = setInterval(() => setAboutSlide((prev) => (prev + 1) % galleryImages.length), 3500);
     return () => clearInterval(interval);
   }, [galleryImages.length]);
 
@@ -178,10 +185,41 @@ const HomeModern = () => {
             </div>
           </div>
           <div className="relative">
-            <div className="aspect-[4/3] rounded-[2.5rem] overflow-hidden shadow-2xl border-[12px] border-white">
-              <img src={optimizeImage(galleryImages[1]?.url || heroImage)} className="w-full h-full object-cover" alt="Study space" />
+            <div className="aspect-[4/3] rounded-[2.5rem] overflow-hidden shadow-2xl border-[12px] border-white relative bg-emerald-950">
+              {galleryImages.length > 0 ? (
+                galleryImages.map((img, idx) => (
+                  <img
+                    key={idx}
+                    src={optimizeImage(img.url)}
+                    className={`absolute inset-0 w-full h-full object-cover transition-all duration-1000 ease-in-out ${
+                      idx === aboutSlide
+                        ? "opacity-100 scale-100 z-10"
+                        : "opacity-0 scale-105 z-0 pointer-events-none"
+                    }`}
+                    alt={`Study space ${idx + 1}`}
+                  />
+                ))
+              ) : (
+                <img src={heroImage} className="w-full h-full object-cover" alt="Study space" />
+              )}
+
+              {galleryImages.length > 1 && (
+                <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 bg-black/40 backdrop-blur-md px-3 py-1.5 rounded-full">
+                  {galleryImages.map((_, idx) => (
+                    <button
+                      key={idx}
+                      type="button"
+                      onClick={() => setAboutSlide(idx)}
+                      aria-label={`Show image ${idx + 1}`}
+                      className={`h-2 rounded-full transition-all duration-300 ${
+                        idx === aboutSlide ? "w-6 bg-amber-400" : "w-2 bg-white/60 hover:bg-white"
+                      }`}
+                    />
+                  ))}
+                </div>
+              )}
             </div>
-            <div className="absolute -bottom-6 -right-6 bg-white p-8 rounded-3xl shadow-2xl border border-emerald-50 max-w-[220px]">
+            <div className="absolute -bottom-6 -right-6 z-20 bg-white p-8 rounded-3xl shadow-2xl border border-emerald-50 max-w-[220px]">
               <p className="text-3xl font-black text-emerald-900 italic">₹700</p>
               <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mt-1 italic">Full Day Access / Mo</p>
             </div>
