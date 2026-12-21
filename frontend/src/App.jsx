@@ -6,8 +6,10 @@ import { Toaster } from "react-hot-toast";
 import { checkAuth } from "./store/authSlice";
 import ProtectedRoute from "./components/ProtectedRoute";
 import axiosInstance from "./utils/axiosInstance";
+import { useTheme } from "./context/ThemeContext";
 
 import Home from "./pages/Home";
+import HomeModern from "./pages/Home-Modern";
 import Login from "./pages/Login";
 import AdminDashboard from "./pages/AdminDashboard";
 import AddStudent from "./pages/AddStudent";
@@ -22,6 +24,7 @@ import StudyCalendar from "./pages/StudyCalendar";
 
 function App() {
   const dispatch = useDispatch();
+  const { layout } = useTheme();
 
   useEffect(() => {
     dispatch(checkAuth());
@@ -34,11 +37,21 @@ function App() {
     return () => clearInterval(pingInterval);
   }, [dispatch]);
 
+  // Render correct home based on theme layout selection
+  const renderHome = () => {
+    switch (layout) {
+      case "modern":
+        return <HomeModern />;
+      default:
+        return <Home />;
+    }
+  };
+
   return (
     <>
       <Toaster position="top-center" />
       <Routes>
-        <Route path="/" element={<Home />} />
+        <Route path="/" element={renderHome()} />
         <Route path="/login" element={<Login />} />
 
         <Route

@@ -14,7 +14,7 @@ const Settings = () => {
     "cmyk", "autumn", "business", "acid", "lemonade", "night", "coffee", "winter", "dim", "nord", "sunset"
   ];
 
-  const layouts = ["modern", "minimal", "bold"];
+  const layouts = ["default", "modern"];
   // Password change
   const [pwForm, setPwForm] = useState({ currentPassword: "", newPassword: "" });
   const [changingPw, setChangingPw] = useState(false);
@@ -141,7 +141,7 @@ const Settings = () => {
 
           <div>
             <p className="mb-3 text-sm opacity-70 text-base-content">Layout</p>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 gap-2">
               {layouts.map((l) => (
                 <button
                   key={l}
