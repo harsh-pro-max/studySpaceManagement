@@ -101,7 +101,7 @@ const HomeModern = () => {
             </div>
             <div>
               <h1 className="text-base md:text-lg font-black uppercase tracking-tighter text-emerald-900 leading-none">{content.libraryName}</h1>
-              <p className="text-[9px] font-bold text-emerald-600 uppercase tracking-widest mt-1">Varanasi Path, Bhabhua</p>
+              <p className="text-[9px] font-bold text-emerald-600 uppercase tracking-widest mt-1">Bhabua, Bihar</p>
             </div>
           </div>
 
@@ -140,7 +140,7 @@ const HomeModern = () => {
 
             <h2 className="text-4xl md:text-[3.75rem] font-black text-white leading-[0.98] tracking-tighter mb-5 uppercase drop-shadow-2xl">
                City Library <br/>
-               <span className="text-emerald-400 italic drop-shadow-[0_0_15px_rgba(52,211,153,0.5)]">Bhabhua</span>
+               <span className="text-emerald-400 italic drop-shadow-[0_0_15px_rgba(52,211,153,0.5)]">Bhabua</span>
             </h2>
 
             <p className="text-sm md:text-base text-emerald-50 font-medium leading-relaxed max-w-xl opacity-90 mb-6">
@@ -170,7 +170,7 @@ const HomeModern = () => {
             <div className="inline-block px-4 py-1.5 bg-emerald-100 text-emerald-800 rounded-lg text-[10px] font-black uppercase tracking-[0.2em]">Our Mission</div>
             <h3 className="text-4xl md:text-5xl font-black text-emerald-900 leading-tight uppercase">Respecting <br/><span className="text-emerald-600 underline decoration-amber-400 decoration-4 underline-offset-8 italic uppercase">Your Ambition.</span></h3>
             <p className="text-slate-600 text-lg font-medium leading-relaxed">
-              {content.aboutText || "City Library Bhabhua provides every aspirant a place where they can sit, breathe and study without a single distraction. We offer a disciplined environment and dependable infrastructure."}
+              {content.aboutText || "City Library Bhabua provides every aspirant a place where they can sit, breathe and study without a single distraction. We offer a disciplined environment and dependable infrastructure."}
             </p>
             <ul className="grid sm:grid-cols-2 gap-4">
               {['Silent halls', 'Private desks', 'CCTV & Lockers', 'Hygienic Washrooms'].map(item => (
@@ -309,7 +309,7 @@ const HomeModern = () => {
           <FAQItem question="How much are the monthly fees?" answer="Our single shift plans are just ₹250 per month. The Full Day Access plan is ₹700 per month." />
           <FAQItem question="Do you provide locker facilities?" answer="Yes, we provide safe lockers for students to keep their books and belongings safely." />
           <FAQItem question="Is there air conditioning in the halls?" answer="Yes, all halls are fully air-conditioned for a focused study environment." />
-          <FAQItem question="Where are you located exactly?" answer="We are located at Varanasi Path, Bhabhua, Kaimur (Bihar)." />
+          <FAQItem question="Where are you located exactly?" answer="We are located at Varanasi Path, Bhabua, Kaimur (Bihar)." />
         </div>
       </section>
 

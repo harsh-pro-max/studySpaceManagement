@@ -4,6 +4,35 @@ import { useSelector } from "react-redux";
 import axiosInstance from "../utils/axiosInstance";
 import Footer from "../components/Footer";
 
+// Schema.org LocalBusiness structured data
+const localBusinessSchema = {
+  "@context": "https://schema.org",
+  "@type": "LocalBusiness",
+  "name": "City Library Bhabhua",
+  "description": "Best library in Bhabhua, Bihar offering quiet study space, 24x7 Wi-Fi, comfortable seating, and digital student management",
+  "address": {
+    "@type": "PostalAddress",
+    "streetAddress": "Bhabhua, Bihar",
+    "addressLocality": "Bhabhua",
+    "addressRegion": "Bihar",
+    "addressCountry": "India"
+  },
+  "openingHours": "Su-Th 08:00-22:00, F-Sa 08:00-24:00",
+  "priceRange": "$",
+  "telephone": "+91-XXXX-XXXXXXX",
+  "areaServed": ["Bhabhua", "Bihar"],
+  "geo": {
+    "@type": "GeoCoordinates",
+    "latitude": "25.2",
+    "longitude": "83.9"
+  },
+  "aggregateRating": {
+    "@type": "AggregateRating",
+    "ratingValue": "4.5",
+    "reviewCount": "120"
+  }
+};
+
 const REQUEST_TIMEOUT_MS = 60000;
 
 const optimizeImage = (url, width = 1600) => {

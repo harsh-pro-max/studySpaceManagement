@@ -95,6 +95,12 @@ const Footer = ({ libraryName = "City Library Bhabhua", address, phone }) => {
             <p>© {new Date().getFullYear()} {libraryName} • All rights reserved</p>
             <p className="text-emerald-400/80">Developed by Harsh Kushwaha</p>
          </div>
+         {/* Additional SEO footer links */}
+         <div className="mt-4 text-sm text-emerald-300/60">
+            <a href="/privacy" className="hover:text-white transition-colors">Privacy Policy</a>
+            <span className="mx-2">|</span>
+            <a href="/terms" className="hover:text-white transition-colors">Terms of Service</a>
+         </div>
       </div>
     </footer>
   );

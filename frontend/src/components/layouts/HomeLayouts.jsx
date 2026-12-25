@@ -29,6 +29,10 @@ export const ModernLayout = ({ children }) => (
       </div>
     </nav>
     <main className="max-w-5xl mx-auto mt-10">{children}</main>
+    {/* SEO footer content */}
+    <footer className="mt-8 text-xs text-gray-500">
+      <p>City Library Bhabhua - Best library in Bhabhua, Bihar | Study space | 24x7 Wi-Fi | Student management</p>
+    </footer>
   </div>
 );
 
