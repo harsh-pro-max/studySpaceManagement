@@ -10,9 +10,14 @@ const studentSchema = new mongoose.Schema(
     },
     libraryCardNumber: {
       type: String,
-      required: true,
-      unique: true, // e.g. LIB-001
+      sparse: true,
     },
+    requestedShifts: [
+      {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "Shift",
+      },
+    ],
     parentName: {
       type: String,
       default: "",
@@ -35,8 +40,8 @@ const studentSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ["active", "expired", "blocked"],
-      default: "active",
+      enum: ["pending", "active", "expired", "blocked"],
+      default: "pending",
     },
     streakStartDate: {
       type: String, // "YYYY-MM-DD"

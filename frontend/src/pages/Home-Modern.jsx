@@ -117,7 +117,7 @@ const HomeModern = () => {
              ) : (
                <div className="flex gap-2">
                  <Link to="/login" className="hidden sm:block border-2 border-emerald-800/20 text-emerald-800 px-5 py-2 rounded-lg font-black text-[11px] hover:bg-emerald-50 transition-all uppercase tracking-widest">Staff Login</Link>
-                 <Link to="/login" className="bg-amber-500 text-white px-5 py-2.5 rounded-lg font-black shadow-lg shadow-amber-200 hover:bg-amber-600 transition-all text-[11px] uppercase tracking-widest">Join Now</Link>
+                 <Link to="/register" className="bg-amber-500 text-white px-5 py-2.5 rounded-lg font-black shadow-lg shadow-amber-200 hover:bg-amber-600 transition-all text-[11px] uppercase tracking-widest">Join Now</Link>
                </div>
              )}
           </div>
@@ -148,7 +148,7 @@ const HomeModern = () => {
             </p>
 
             <div className="flex flex-wrap items-center gap-4">
-               <Link to="/login" className="bg-amber-500 text-white px-8 py-3.5 rounded-lg font-black text-xs md:text-sm hover:bg-amber-600 transition-all shadow-xl hover:scale-105 active:scale-95 uppercase tracking-widest">Join Now →</Link>
+               <Link to="/register" className="bg-amber-500 text-white px-8 py-3.5 rounded-lg font-black text-xs md:text-sm hover:bg-amber-600 transition-all shadow-xl hover:scale-105 active:scale-95 uppercase tracking-widest">Join Now →</Link>
                <a href={`tel:${content.contactPhone}`} className="border-2 border-white/40 text-white px-8 py-3.5 rounded-lg font-black text-xs md:text-sm hover:bg-white/10 backdrop-blur-md transition-all hover:scale-105 uppercase tracking-widest">Contact Office</a>
             </div>
           </div>
@@ -289,7 +289,7 @@ const HomeModern = () => {
                    </div>
                    <div className="mt-6 md:mt-0 flex items-center gap-8">
                       <span className="text-4xl font-black italic">₹{shift.price}</span>
-                      <Link to="/login" className={`${shift.highlight ? 'bg-amber-500 text-white' : 'bg-white text-emerald-950'} px-10 py-3 rounded-xl font-black transition-all shadow-xl hover:scale-110 active:scale-95 uppercase text-xs tracking-widest`}>Select</Link>
+                      <Link to="/register" className={`${shift.highlight ? 'bg-amber-500 text-white' : 'bg-white text-emerald-950'} px-10 py-3 rounded-xl font-black transition-all shadow-xl hover:scale-110 active:scale-95 uppercase text-xs tracking-widest`}>Select</Link>
                    </div>
                 </div>
               ))}

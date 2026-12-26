@@ -4,6 +4,7 @@ import { validateBody, admissionSchema } from "../middleware/admission.validator
 import {
   registerStudent,
   getDashboardStats,
+  getPendingRequests,
   getSeatLayout,
   getExpiringMemberships,
   renewMembership,
@@ -23,6 +24,7 @@ import {
   updateShift,
   deleteShift,
   updateStudentStatus,
+  admitPendingStudent,
 } from "../controllers/admin.controller.js";
 import {
   updateContent,
@@ -40,12 +42,14 @@ const router = express.Router();
 router.use(protect, authorizeRoles("admin"));
 
 router.get("/dashboard-stats", getDashboardStats);
+router.get("/pending-requests", getPendingRequests);
 router.get("/students", getAllStudents);
 router.get("/students/:studentId", getStudentById);
 router.put("/students/:studentId", updateStudent);
 router.delete("/students/:studentId", deleteStudent);
 router.post("/students/:studentId/reset-password", resetStudentPassword);
 router.post("/students/register", validateBody(admissionSchema), registerStudent);
+router.post("/students/admit-pending/:studentId", validateBody(admissionSchema), admitPendingStudent);
 router.get("/seats", getSeatLayout);
 router.get("/shifts", getAllShifts);
 router.post("/shifts", createShift);

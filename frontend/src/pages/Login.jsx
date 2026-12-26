@@ -4,11 +4,12 @@ import { useNavigate, Link } from "react-router-dom";
 import { loginUser } from "../store/authSlice";
 
 const focusRing =
-  "focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2";
+  "focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2";
 
 const Login = () => {
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const { isLoading } = useSelector((state) => state.auth);
@@ -23,16 +24,16 @@ const Login = () => {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 px-4 py-12">
-      <div className="w-full max-w-md overflow-hidden rounded-3xl bg-white shadow-2xl border border-slate-100">
-        <div className="bg-indigo-600 px-8 py-8 text-white text-center relative overflow-hidden">
+    <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-12">
+      <div className="w-full max-w-md overflow-hidden rounded-3xl bg-white shadow-xl border border-slate-100">
+        <div className="bg-emerald-600 px-8 py-8 text-white text-center relative overflow-hidden">
           <div className="absolute -right-10 -top-10 h-32 w-32 rounded-full bg-white/10 blur-xl pointer-events-none" />
           <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-white/20 text-2xl mb-3 shadow-sm">
             📚
           </span>
           <h1 className="text-2xl font-black tracking-tight">StudySpace Portal</h1>
-          <p className="text-xs text-indigo-100 mt-1 font-medium">
-            Enter your registered phone and password to continue
+          <p className="text-xs text-emerald-100 mt-1 font-medium">
+            Sign In with your registered phone and password
           </p>
         </div>
 
@@ -46,10 +47,14 @@ const Login = () => {
                 📞
               </span>
               <input
-                type="text"
+                type="tel"
                 value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                className={`w-full rounded-xl border border-slate-200 bg-slate-50/50 py-3 pl-10 pr-4 text-sm font-medium text-slate-900 placeholder-slate-400 transition hover:border-slate-300 focus:bg-white focus:border-indigo-600 ${focusRing}`}
+                maxLength={10}
+                onChange={(e) => {
+                  const val = e.target.value.replace(/\D/g, "");
+                  if (val.length <= 10) setPhone(val);
+                }}
+                className={`w-full rounded-xl border border-slate-200 bg-slate-50/50 py-3 pl-10 pr-4 text-sm font-medium text-slate-900 placeholder-slate-400 transition hover:border-slate-300 focus:bg-white focus:border-emerald-600 ${focusRing}`}
                 placeholder="10-digit mobile number"
                 required
               />
@@ -65,28 +70,41 @@ const Login = () => {
                 🔒
               </span>
               <input
-                type="password"
+                type={showPassword ? "text" : "password"}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className={`w-full rounded-xl border border-slate-200 bg-slate-50/50 py-3 pl-10 pr-4 text-sm font-medium text-slate-900 placeholder-slate-400 transition hover:border-slate-300 focus:bg-white focus:border-indigo-600 ${focusRing}`}
+                className={`w-full rounded-xl border border-slate-200 bg-slate-50/50 py-3 pl-10 pr-10 text-sm font-medium text-slate-900 placeholder-slate-400 transition hover:border-slate-300 focus:bg-white focus:border-emerald-600 ${focusRing}`}
                 placeholder="••••••••"
                 required
               />
+              <button
+                type="button"
+                onClick={() => setShowPassword(!showPassword)}
+                className="absolute inset-y-0 right-0 flex items-center pr-3.5 text-slate-400 hover:text-slate-600"
+              >
+                {showPassword ? "👁️" : "👁️‍🗨️"}
+              </button>
             </div>
           </div>
 
           <button
             type="submit"
             disabled={isLoading}
-            className={`w-full rounded-xl bg-indigo-600 py-3.5 text-sm font-bold text-white shadow-lg shadow-indigo-200 transition hover:bg-indigo-700 active:scale-[0.98] disabled:opacity-70 ${focusRing}`}
+            className={`w-full rounded-xl bg-emerald-600 py-3.5 text-sm font-bold text-white shadow-lg shadow-emerald-200 transition hover:bg-emerald-700 active:scale-[0.98] disabled:opacity-70 ${focusRing}`}
           >
             {isLoading ? "Signing in..." : "Sign In to Dashboard"}
           </button>
 
-          <div className="text-center pt-3 border-t border-slate-100">
+          <div className="text-center pt-3 border-t border-slate-100 flex flex-col gap-2">
+            <Link
+              to="/register"
+              className={`text-xs font-semibold text-emerald-600 hover:text-emerald-800 transition ${focusRing}`}
+            >
+              Don't have an account? Request Admission / Register
+            </Link>
             <Link
               to="/"
-              className={`text-xs font-semibold text-indigo-600 hover:text-indigo-800 transition ${focusRing}`}
+              className={`text-xs text-slate-500 hover:text-slate-700 transition ${focusRing}`}
             >
               ← Back to Public Homepage
             </Link>

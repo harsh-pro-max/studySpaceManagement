@@ -295,12 +295,22 @@ const StudentDetail = () => {
               >
                 📲 Share via WhatsApp
               </a>
-              <button
-                onClick={() => openRenewModal(false)}
-                className="inline-flex items-center gap-2 rounded-lg bg-orange-500 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-orange-600"
-              >
-                🔄 Renew Membership
-              </button>
+              {student.status === "active" && (
+                <button
+                  onClick={() => openRenewModal(false)}
+                  className="inline-flex items-center gap-2 rounded-lg bg-orange-500 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-orange-600"
+                >
+                  🔄 Renew Membership
+                </button>
+              )}
+              {student.status === "pending" && (
+                <Link
+                  to={`/admin/students/add?studentId=${studentId}`}
+                  className="inline-flex items-center gap-2 rounded-lg bg-green-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-green-700"
+                >
+                  ✅ Admit Student
+                </Link>
+              )}
               <button
                 onClick={() => openRenewModal(true)}
                 className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700"

@@ -39,6 +39,53 @@ export const login = asyncHandler(async (req, res) => {
     .json(new ApiResponse(200, safeUser, "Login successful"));
 });
 
+// New controller for public student self-registration
+export const registerStudentRequest = asyncHandler(async (req, res) => {
+  const { firstName, lastName, phone, password, requestedShiftIds } = req.body;
+
+  if (!firstName || !phone || !password) {
+    throw new ApiError(400, "First name, phone and password are required");
+  }
+
+  // Check if user already exists
+  const existingUser = await User.findOne({ phone });
+  if (existingUser) {
+    throw new ApiError(400, "User with this phone number already exists");
+  }
+
+  // Create User
+  const user = await User.create({
+    firstName,
+    lastName: lastName || "",
+    phone,
+    password,
+    role: "student",
+  });
+
+  // Create Student profile with pending status
+  const student = await Student.create({
+    userId: user._id,
+    libraryCardNumber: undefined, // Will be assigned by admin
+    requestedShifts: requestedShiftIds || [],
+    status: "pending",
+  });
+
+  generateTokenAndSetCookie(res, user._id, user.role);
+
+  const safeUser = {
+    _id: user._id,
+    firstName: user.firstName,
+    lastName: user.lastName,
+    phone: user.phone,
+    role: user.role,
+    studentProfile: student,
+  };
+
+  return res
+    .status(201)
+    .json(new ApiResponse(201, safeUser, "Registration request submitted successfully"));
+});
+
 export const logout = asyncHandler(async (req, res) => {
   res.clearCookie("token");
   return res.status(200).json(new ApiResponse(200, {}, "Logged out"));

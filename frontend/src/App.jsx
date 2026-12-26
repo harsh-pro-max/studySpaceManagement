@@ -11,6 +11,7 @@ import { useTheme } from "./context/ThemeContext";
 import Home from "./pages/Home";
 import HomeModern from "./pages/Home-Modern";
 import Login from "./pages/Login";
+import Register from "./pages/Register";
 import AdminDashboard from "./pages/AdminDashboard";
 import AddStudent from "./pages/AddStudent";
 import StudentsList from "./pages/StudentsList";
@@ -53,6 +54,7 @@ function App() {
       <Routes>
         <Route path="/" element={renderHome()} />
         <Route path="/login" element={<Login />} />
+        <Route path="/register" element={<Register />} />
 
         <Route
           path="/admin/dashboard"

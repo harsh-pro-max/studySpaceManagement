@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { z } from "zod";
 import toast from "react-hot-toast";
+import { useSearchParams } from "react-router-dom";
 import axiosInstance from "../utils/axiosInstance";
 import { fetchShareInfo, buildCredentialsMessage, buildWhatsappLink } from "../utils/whatsappMessage";
 import Navbar from "../components/Navbar";
@@ -57,6 +58,8 @@ const emptyForm = () => ({
 });
 
 const AddStudent = () => {
+  const [searchParams] = useSearchParams();
+  const requestId = searchParams.get("requestId");
   const [form, setForm] = useState(emptyForm());
   const [errors, setErrors] = useState({});
   const [shifts, setShifts] = useState([]);
@@ -81,6 +84,65 @@ const AddStudent = () => {
       setLoadingSeats(false);
     }
   };
+
+  useEffect(() => {
+    const id = searchParams.get("requestId") || searchParams.get("studentId");
+    if (id) {
+        const fetchStudentData = async () => {
+            try {
+                // Try fetching as a student detail first (if studentId was passed)
+                const { data } = await axiosInstance.get(`/admin/students/${id}`);
+                if (data && data.data) {
+                    const { student, activeMembership } = data.data;
+                    const user = student.userId || {};
+                    setForm(prev => ({
+                        ...prev,
+                        firstName: user.firstName || "",
+                        lastName: user.lastName || "",
+                        phone: user.phone || "",
+                        email: user.email || "",
+                        parentName: student.parentName || "",
+                        parentPhone: student.parentPhone || "",
+                        education: student.education || "",
+                        address: student.address || "",
+                        aadharNumber: student.aadharNumber || "",
+                    }));
+                    if (activeMembership?.shifts) {
+                        setSelectedShiftIds(activeMembership.shifts.map(s => s._id || s));
+                    }
+                    if (activeMembership?.seatNumber) {
+                        setForm(prev => ({ ...prev, seatNumber: activeMembership.seatNumber }));
+                    }
+                }
+            } catch (err) {
+                // Fallback: try pending-requests if it was a requestId
+                try {
+                    const { data } = await axiosInstance.get("/admin/pending-requests");
+                    const request = data.data.find(r => r._id === id);
+                    if (request) {
+                        setForm(prev => ({
+                            ...prev,
+                            firstName: request.userId?.firstName || "",
+                            lastName: request.userId?.lastName || "",
+                            phone: request.userId?.phone || "",
+                            email: request.userId?.email || "",
+                            parentName: request.parentName || "",
+                            parentPhone: request.parentPhone || "",
+                            education: request.education || "",
+                            address: request.address || ""
+                        }));
+                        if (request.requestedShifts) {
+                            setSelectedShiftIds(request.requestedShifts.map(s => s._id || s));
+                        }
+                    }
+                } catch (innerErr) {
+                    toast.error("Failed to load prefill data");
+                }
+            }
+        };
+        fetchStudentData();
+    }
+  }, [searchParams]);
 
   useEffect(() => {
     const fetchShifts = async () => {
@@ -154,11 +216,19 @@ const AddStudent = () => {
 
     setSubmitting(true);
     try {
+      const studentIdParam = searchParams.get("studentId") || searchParams.get("requestId");
       const payload = {
         ...result.data,
         shiftIds: selectedShiftIds,
       };
-      const { data } = await axiosInstance.post("/admin/students/register", payload);
+
+      let response;
+      if (studentIdParam) {
+        response = await axiosInstance.post(`/admin/students/admit-pending/${studentIdParam}`, payload);
+      } else {
+        response = await axiosInstance.post("/admin/students/register", payload);
+      }
+      const data = response.data;
       toast.success("Student admitted successfully!");
 
       const creds = data.data.loginCredentials;

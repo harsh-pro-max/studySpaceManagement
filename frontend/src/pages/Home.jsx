@@ -205,7 +205,7 @@ const Home = () => {
           ) : (
             <div className="flex items-center gap-2">
               <Link to="/login" className={`rounded-lg px-4 py-2 text-sm font-semibold text-indigo-700 transition hover:bg-indigo-50 ${focusRing}`}>Staff login</Link>
-              <Link to="/login" className={`rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-700 ${focusRing}`}>Student login</Link>
+              <Link to="/register" className={`rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-700 ${focusRing}`}>Join Now</Link>
             </div>
           )}
         </div>
@@ -244,7 +244,7 @@ const Home = () => {
           <h2 className="max-w-3xl text-4xl font-extrabold leading-tight tracking-tight sm:text-5xl md:text-6xl mx-auto sm:mx-0">{content.libraryName || "Study Space"}</h2>
           <p className="mt-5 max-w-xl text-lg leading-relaxed text-indigo-100 mx-auto sm:mx-0">{content.tagline || "A quiet, affordable place to study — with Wi-Fi and a seat that's yours."}</p>
           <div className="mt-8 flex flex-wrap items-center justify-center sm:justify-start gap-3">
-            {isAuthenticated ? <Link to={dashboardPath} className={`rounded-lg bg-amber-400 px-6 py-3 font-semibold text-indigo-950 transition hover:bg-amber-300 ${focusRing}`}>Go to Dashboard</Link> : <Link to="/login" className={`rounded-lg bg-amber-400 px-6 py-3 font-semibold text-indigo-950 transition hover:bg-amber-300 ${focusRing}`}>Student login</Link>}
+            {isAuthenticated ? <Link to={dashboardPath} className={`rounded-lg bg-amber-400 px-6 py-3 font-semibold text-indigo-950 transition hover:bg-amber-300 ${focusRing}`}>Go to Dashboard</Link> : <Link to="/register" className={`rounded-lg bg-amber-400 px-6 py-3 font-semibold text-indigo-950 transition hover:bg-amber-300 ${focusRing}`}>Join Now →</Link>}
             {content.contactPhone && <a href={`tel:${content.contactPhone}`} className={`rounded-lg border border-white/30 px-6 py-3 font-semibold text-white transition hover:bg-white/10 ${focusRing}`}>Call {content.contactPhone}</a>}
           </div>
         </div>
