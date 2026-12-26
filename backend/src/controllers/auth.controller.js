@@ -19,6 +19,14 @@ export const login = asyncHandler(async (req, res) => {
     throw new ApiError(401, "Invalid credentials");
   }
 
+  let studentProfile = null;
+  if (user.role === "student") {
+    studentProfile = await Student.findOne({ userId: user._id });
+    if (studentProfile && studentProfile.status === "blocked") {
+      throw new ApiError(403, "Your account has been blocked. Please contact the administrator.");
+    }
+  }
+
   const isMatch = await user.comparePassword(password);
   if (!isMatch) {
     throw new ApiError(401, "Invalid credentials");
@@ -32,6 +40,7 @@ export const login = asyncHandler(async (req, res) => {
     lastName: user.lastName,
     phone: user.phone,
     role: user.role,
+    studentProfile,
   };
 
   return res
@@ -41,7 +50,7 @@ export const login = asyncHandler(async (req, res) => {
 
 // New controller for public student self-registration
 export const registerStudentRequest = asyncHandler(async (req, res) => {
-  const { firstName, lastName, phone, password, requestedShiftIds } = req.body;
+  const { firstName, lastName, phone, password, requestedShiftIds, aadharNumber, parentPhone, parentName, education, address } = req.body;
 
   if (!firstName || !phone || !password) {
     throw new ApiError(400, "First name, phone and password are required");
@@ -50,6 +59,11 @@ export const registerStudentRequest = asyncHandler(async (req, res) => {
   // Check if user already exists
   const existingUser = await User.findOne({ phone });
   if (existingUser) {
+    // If user exists but student profile is pending, notify user
+    const existingStudent = await Student.findOne({ userId: existingUser._id });
+    if (existingStudent && existingStudent.status === "pending") {
+       throw new ApiError(400, "You already have a pending registration request. Please visit the library office.");
+    }
     throw new ApiError(400, "User with this phone number already exists");
   }
 
@@ -67,6 +81,11 @@ export const registerStudentRequest = asyncHandler(async (req, res) => {
     userId: user._id,
     libraryCardNumber: undefined, // Will be assigned by admin
     requestedShifts: requestedShiftIds || [],
+    aadharNumber: aadharNumber || "",
+    parentPhone: parentPhone || "",
+    parentName: parentName || "",
+    education: education || "",
+    address: address || "",
     status: "pending",
   });
 

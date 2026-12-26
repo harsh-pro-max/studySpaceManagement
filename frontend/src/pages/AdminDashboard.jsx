@@ -190,7 +190,15 @@ const AdminDashboard = () => {
               </div>
             ) : (
               <div>
-                <p className="text-xs text-gray-400 mb-4">Student admission requests awaiting approval</p>
+                <div className="flex items-center justify-between mb-4">
+                  <p className="text-xs text-gray-400">Student admission requests awaiting approval</p>
+                  <Link
+                    to="/admin/pending-requests"
+                    className="text-xs font-bold text-primary hover:underline"
+                  >
+                    View All Pending Requests →
+                  </Link>
+                </div>
                 {pendingRequests.length === 0 ? (
                   <p className="text-sm text-gray-500 py-6 text-center">No pending registration requests.</p>
                 ) : (

@@ -58,6 +58,9 @@ const Navbar = () => {
               <Link to="/admin/students" className={linkClass("/admin/students")}>
                 Students
               </Link>
+              <Link to="/admin/pending-requests" className={linkClass("/admin/pending-requests")}>
+                Pending
+              </Link>
               <Link to="/admin/seats" className={linkClass("/admin/seats")}>
                 Seats
               </Link>

@@ -10,7 +10,7 @@ const studentSchema = new mongoose.Schema(
     },
     libraryCardNumber: {
       type: String,
-      sparse: true,
+      default: "",
     },
     requestedShifts: [
       {

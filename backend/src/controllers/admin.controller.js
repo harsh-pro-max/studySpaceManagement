@@ -606,9 +606,18 @@ export const resetStudentPassword = asyncHandler(async (req, res) => {
     });
   }
 
+  // Fetch WiFi info to include in reset credentials response
+  const Settings = (await import("../models/Settings.model.js")).default;
+  const settings = await Settings.findOne() || {};
+
   return res.status(200).json(
     new ApiResponse(200, {
-      loginCredentials: { phone: user.phone, password: newPassword },
+      loginCredentials: {
+        phone: user.phone,
+        password: newPassword,
+        wifiSsid: settings.wifiSsid || "",
+        wifiPassword: settings.wifiPassword || ""
+      },
       emailResult,
     },
     "Password reset — share this with the student, it won't be shown again")

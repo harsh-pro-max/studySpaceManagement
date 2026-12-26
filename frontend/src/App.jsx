@@ -22,6 +22,7 @@ import Settings from "./pages/Settings";
 import ManageHome from "./pages/ManageHome";
 import StudentDashboard from "./pages/StudentDashboard";
 import StudyCalendar from "./pages/StudyCalendar";
+import PendingRequests from "./pages/PendingRequests";
 
 function App() {
   const dispatch = useDispatch();
@@ -77,6 +78,14 @@ function App() {
           element={
             <ProtectedRoute allowedRole="admin">
               <StudentDetail />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin/pending-requests"
+          element={
+            <ProtectedRoute allowedRole="admin">
+              <PendingRequests />
             </ProtectedRoute>
           }
         />

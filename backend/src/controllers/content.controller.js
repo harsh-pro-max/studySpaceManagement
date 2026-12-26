@@ -3,6 +3,7 @@ import asyncHandler from "../utils/asyncHandler.js";
 import ApiError from "../utils/ApiError.js";
 import ApiResponse from "../utils/ApiResponse.js";
 import Content from "../models/Content.model.js";
+import Shift from "../models/Shift.model.js";
 import cloudinary from "../config/cloudinary.js";
 
 const CLOUDINARY_FOLDER = "study-space/gallery";
@@ -112,4 +113,10 @@ export const deleteGalleryImage = asyncHandler(async (req, res) => {
   await content.save();
 
   return res.status(200).json(new ApiResponse(200, content, "Image deleted"));
+});
+
+// PUBLIC: fetch available active shifts for student self-registration
+export const getPublicShifts = asyncHandler(async (req, res) => {
+  const shifts = await Shift.find({ isActive: true }).select("name startTime endTime price");
+  return res.status(200).json(new ApiResponse(200, shifts, "Shifts fetched successfully"));
 });
