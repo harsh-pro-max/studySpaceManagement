@@ -80,14 +80,14 @@ const SeatsOverview = () => {
   };
 
   const seatColor = (seat) => {
-    if (seat.isBlocked) return "bg-gray-300 text-gray-600";
-    if (seat.occupiedShifts.length === 0) return "bg-green-100 text-green-800 border-green-300";
+    if (seat.isBlocked) return "bg-slate-200 border-slate-300 text-slate-500";
+    if (seat.occupiedShifts.length === 0) return "bg-white border-emerald-100 text-emerald-800 shadow-sm";
 
     // If expiring soon (within 3 days), show yellow
-    if (seat.isExpiringSoon) return "bg-yellow-200 text-yellow-900 border-yellow-400";
+    if (seat.isExpiringSoon) return "bg-amber-100 border-amber-300 text-amber-900 shadow-sm";
 
-    if (seat.isFullyOccupied) return "bg-red-100 text-red-800 border-red-300";
-    return "bg-yellow-100 text-yellow-800 border-yellow-300"; // partially occupied
+    if (seat.isFullyOccupied) return "bg-rose-50 border-rose-200 text-rose-800 shadow-sm";
+    return "bg-emerald-50 border-emerald-200 text-emerald-800 shadow-sm"; // partially occupied
   };
 
   // Builds a per-shift status list for the selected seat: who (if anyone) holds each shift
@@ -104,16 +104,33 @@ const SeatsOverview = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen bg-[#FDFCF6] pb-20">
       <Navbar />
-      <div className="mx-auto max-w-6xl p-6">
-        <h2 className="mb-6 text-xl font-semibold">Seats Overview</h2>
+      <div className="mx-auto max-w-7xl px-6 py-10">
+
+        {/* Header */}
+        <div className="mb-10 flex flex-col justify-between gap-6 sm:flex-row sm:items-end">
+          <div>
+            <h2 className="text-3xl font-black text-emerald-950 tracking-tighter italic uppercase leading-none">
+              Seat Management
+            </h2>
+            <p className="text-[10px] font-bold text-emerald-600 uppercase tracking-widest mt-2 flex items-center gap-2">
+              Visual overview and capacity controls
+            </p>
+          </div>
+          <Link
+            to="/admin/dashboard"
+            className="rounded-xl border border-emerald-100 bg-white px-5 py-3 text-[10px] font-black uppercase tracking-widest text-emerald-800 shadow-sm hover:bg-emerald-50 transition-all active:scale-95"
+          >
+             Back to Console
+          </Link>
+        </div>
 
         {/* Seat capacity setting */}
-        <div className="mb-6 rounded-xl bg-white p-5 shadow-sm">
-          <h3 className="mb-3 font-semibold">Seat Capacity</h3>
-          <p className="mb-3 text-sm text-gray-500">
-            Current: <strong>{settings?.actualSeatCount ?? "-"}</strong> seats
+        <div className="mb-10 rounded-3xl bg-white p-8 shadow-sm border border-emerald-100/50">
+          <h3 className="text-sm font-black text-emerald-950 uppercase tracking-widest mb-2 italic">Total Seat Capacity</h3>
+          <p className="mb-6 text-[10px] font-bold text-slate-400 uppercase tracking-widest">
+            Current configuration: <strong className="text-emerald-800">{settings?.actualSeatCount ?? "-"}</strong> active seats
           </p>
           <form onSubmit={handleUpdateCapacity} className="flex gap-3">
             <input
@@ -121,83 +138,78 @@ const SeatsOverview = () => {
               min="1"
               value={newCapacity}
               onChange={(e) => setNewCapacity(e.target.value)}
-              className="w-40 rounded-md border border-gray-300 px-3 py-2 text-sm"
+              className="w-40 rounded-2xl bg-emerald-50/30 border border-emerald-100/50 px-4 py-3 text-[10px] font-black uppercase tracking-widest text-emerald-950 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
             />
             <button
               type="submit"
               disabled={savingCapacity}
-              className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-60"
+              className="rounded-2xl bg-emerald-800 px-6 py-3 text-[10px] font-black uppercase tracking-widest text-white hover:bg-emerald-900 transition-all active:scale-95 disabled:opacity-60"
             >
-              {savingCapacity ? "Updating..." : "Update Capacity"}
+              {savingCapacity ? "Updating..." : "Save Configuration"}
             </button>
           </form>
-          <p className="mt-2 text-xs text-gray-400">
-            Increasing adds new empty seats. Decreasing only works if the removed seat numbers aren't currently occupied.
-          </p>
         </div>
 
         {/* Filters */}
-        <div className="mb-4 flex flex-wrap items-center gap-3">
+        <div className="mb-8 flex flex-wrap items-center gap-6">
           <select
             value={shiftFilter}
             onChange={(e) => setShiftFilter(e.target.value)}
-            className="rounded-md border border-gray-300 px-3 py-2 text-sm"
+            className="rounded-2xl bg-white border border-emerald-100/50 px-5 py-3 text-[10px] font-black uppercase tracking-widest text-emerald-950 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 cursor-pointer shadow-sm"
           >
-            <option value="">All Shifts</option>
+            <option value="">ALL SHIFTS</option>
             {shifts.map((s) => (
               <option key={s._id} value={s._id}>
-                {s.name}
+                {s.name.toUpperCase()}
               </option>
             ))}
           </select>
-          <label className="flex items-center gap-2 text-sm text-gray-700">
+          <label className="flex items-center gap-3 text-[10px] font-black text-slate-600 uppercase tracking-widest cursor-pointer">
             <input
               type="checkbox"
               checked={onlyAvailable}
               onChange={(e) => setOnlyAvailable(e.target.checked)}
-              className="accent-primary"
+              className="w-5 h-5 rounded border-emerald-200 text-emerald-800 focus:ring-emerald-500"
             />
-            Show only fully available seats
+            SHOW FULLY AVAILABLE ONLY
           </label>
+        </div>
 
-          {/* Legend */}
-          <div className="ml-auto flex gap-4 text-xs text-gray-500">
-            <span className="flex items-center gap-1"><span className="h-3 w-3 rounded bg-green-100 border border-green-300"></span>Free</span>
-            <span className="flex items-center gap-1"><span className="h-3 w-3 rounded bg-yellow-200 border border-yellow-400"></span>Expiring Soon</span>
-            <span className="flex items-center gap-1"><span className="h-3 w-3 rounded bg-red-100 border border-red-300"></span>Fully booked</span>
-            <span className="flex items-center gap-1"><span className="h-3 w-3 rounded bg-gray-300"></span>Blocked</span>
-          </div>
+        {/* Legend */}
+        <div className="mb-6 flex gap-4 text-[9px] font-black text-slate-400 uppercase tracking-widest">
+            <span className="flex items-center gap-2"><span className="h-3 w-3 rounded-md bg-white border border-emerald-100"></span>Free</span>
+            <span className="flex items-center gap-2"><span className="h-3 w-3 rounded-md bg-amber-100 border border-amber-300"></span>Expiring Soon</span>
+            <span className="flex items-center gap-2"><span className="h-3 w-3 rounded-md bg-rose-50 border border-rose-200"></span>Booked</span>
+            <span className="flex items-center gap-2"><span className="h-3 w-3 rounded-md bg-slate-200 border border-slate-300"></span>Blocked</span>
         </div>
 
         {/* Seat info panel — opens when a seat is clicked */}
         {selectedSeat && (
-          <div className="mb-4 rounded-xl border border-primary/30 bg-white p-5 shadow-sm">
-            <div className="mb-3 flex items-center justify-between">
-              <h3 className="font-semibold">Seat #{selectedSeat.seatNumber} — Shift Details</h3>
+          <div className="mb-8 rounded-3xl border border-emerald-100 bg-white p-8 shadow-sm">
+            <div className="mb-6 flex items-center justify-between">
+              <h3 className="font-black text-emerald-950 uppercase tracking-tight italic">
+                Seat #{selectedSeat.seatNumber} Details
+              </h3>
               <button
                 onClick={() => setSelectedSeat(null)}
-                className="text-sm text-gray-400 hover:text-gray-600"
+                className="text-[10px] font-black text-slate-400 uppercase tracking-widest hover:text-rose-500 transition-colors"
               >
-                ✕ Close
+                Close
               </button>
             </div>
             {selectedSeat.isBlocked ? (
-              <p className="text-sm text-gray-500">This seat is currently blocked for maintenance.</p>
+              <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Maintenance mode active.</p>
             ) : (
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 {shiftStatusForSeat(selectedSeat).map((s, i) => (
                   <div
                     key={i}
-                    className={`flex items-center justify-between rounded-md border px-3 py-2 text-sm ${
-                      s.isFree ? "border-green-200 bg-green-50" : "border-red-200 bg-red-50"
+                    className={`flex items-center justify-between rounded-2xl border px-5 py-4 text-[10px] font-black uppercase tracking-widest ${
+                      s.isFree ? "border-emerald-100 bg-emerald-50/20 text-emerald-800" : "border-rose-100 bg-rose-50 text-rose-800"
                     }`}
                   >
-                    <span className="font-medium text-gray-700">{s.shiftName}</span>
-                    {s.isFree ? (
-                      <span className="text-green-700">Free</span>
-                    ) : (
-                      <span className="text-red-700">{s.studentName || "Occupied"}</span>
-                    )}
+                    <span>{s.shiftName}</span>
+                    <span>{s.isFree ? "AVAILABLE" : s.studentName || "OCCUPIED"}</span>
                   </div>
                 ))}
               </div>
@@ -207,11 +219,11 @@ const SeatsOverview = () => {
 
         {/* Seat grid */}
         {loading ? (
-          <p className="text-gray-500">Loading...</p>
+          <div className="py-20 text-center text-[10px] font-black text-slate-400 uppercase tracking-widest italic animate-pulse">Syncing seat data...</div>
         ) : seats.length === 0 ? (
-          <p className="text-gray-500">No seats match this filter.</p>
+          <div className="py-20 text-center text-[10px] font-black text-slate-400 uppercase tracking-widest italic">No seats match criteria.</div>
         ) : (
-          <div className="grid grid-cols-5 gap-3 sm:grid-cols-8 md:grid-cols-10">
+          <div className="grid grid-cols-4 gap-4 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-10">
             {seats.map((seat) => (
               <button
                 key={seat.seatNumber}
@@ -219,12 +231,14 @@ const SeatsOverview = () => {
                 title={
                   seat.occupiedShifts.map((o) => `${o.shiftName}: ${o.studentName}`).join("\n") || "Available"
                 }
-                className={`flex flex-col items-center justify-center rounded-md border p-2 text-xs font-medium transition hover:ring-2 hover:ring-primary ${
-                  selectedSeat?.seatNumber === seat.seatNumber ? "ring-2 ring-primary" : ""
+                className={`flex flex-col items-center justify-center rounded-2xl border p-4 transition-all hover:-translate-y-1 hover:shadow-lg active:scale-95 ${
+                  selectedSeat?.seatNumber === seat.seatNumber ? "ring-2 ring-emerald-500" : ""
                 } ${seatColor(seat)}`}
               >
-                <span className="text-sm font-bold">#{seat.seatNumber}</span>
-                <span>{seat.occupiedShifts.length} booked</span>
+                <span className="text-base font-black italic">#{seat.seatNumber}</span>
+                <span className="text-[8px] font-black uppercase tracking-widest mt-1 opacity-70">
+                  {seat.occupiedShifts.length > 0 ? `${seat.occupiedShifts.length} BOOKED` : "FREE"}
+                </span>
               </button>
             ))}
           </div>

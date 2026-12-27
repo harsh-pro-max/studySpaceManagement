@@ -275,7 +275,7 @@ const StudentDetail = () => {
               >
                 📲 Share via WhatsApp
               </button>
-              {student.status === "active" && (
+              {(student.status === "active" || student.status === "expired") && (
                 <button
                   type="button"
                   onClick={() => openRenewModal(false)}

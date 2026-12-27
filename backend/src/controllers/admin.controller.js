@@ -126,7 +126,7 @@ export const registerStudent = asyncHandler(async (req, res) => {
     // 6. Create Membership
     const startDate = admissionDate ? new Date(admissionDate) : new Date();
     const expiryDate = new Date(startDate.getTime() + monthsCount * THIRTY_DAYS_MS);
-    const membershipStatus = expiryDate < new Date() ? "expired" : "active";
+    const membershipStatus = "active"; // Force active for new registrations regardless of start date
 
     const membership = await Membership.create([{
       studentId: student[0]._id,
@@ -280,7 +280,7 @@ export const getDashboardStats = asyncHandler(async (req, res) => {
   }).populate("studentId");
 
   const validMemberships = activeMemberships.filter((m) => {
-    return m.studentId && m.studentId.status === "active";
+    return m.studentId && (m.studentId.status === "active" || m.studentId.status === "expired");
   });
 
   const occupiedSeatsCount = new Set(validMemberships.map((m) => m.seatNumber)).size;
@@ -319,11 +319,11 @@ export const getSeatLayout = asyncHandler(async (req, res) => {
     .populate({ path: "studentId", populate: { path: "userId" } });
 
   let seatLayout = seats.map((seat) => {
-    // Filter memberships: Must match seat AND student must be 'active'
+    // Filter memberships: Must match seat AND student must be 'active' or 'expired'
     const validMemberships = activeMemberships.filter((m) => {
       if (m.seatNumber !== seat.seatNumber) return false;
       const student = m.studentId;
-      if (!student || student.status === "blocked" || student.status === "expired") {
+      if (!student || student.status === "blocked") {
         return false;
       }
       return true;
@@ -973,7 +973,7 @@ export const admitPendingStudent = asyncHandler(async (req, res) => {
 
     const startDate = admissionDate ? new Date(admissionDate) : new Date();
     const expiryDate = new Date(startDate.getTime() + monthsCount * THIRTY_DAYS_MS);
-    const membershipStatus = expiryDate < new Date() ? "expired" : "active";
+    const membershipStatus = "active"; // Force active for new registrations regardless of start date
 
     const membership = await Membership.create([{
       studentId: studentDoc._id,

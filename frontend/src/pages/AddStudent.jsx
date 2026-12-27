@@ -174,10 +174,10 @@ const AddStudent = () => {
   };
 
   const seatColor = (seat) => {
-    if (seat.isBlocked) return "bg-gray-300 text-gray-600 cursor-not-allowed";
-    if (seat.occupiedShifts.length === 0) return "bg-green-100 text-green-800 border-green-300 hover:ring-2 hover:ring-primary";
-    if (seat.isFullyOccupied) return "bg-red-100 text-red-800 border-red-300 hover:ring-2 hover:ring-primary";
-    return "bg-yellow-100 text-yellow-800 border-yellow-300 hover:ring-2 hover:ring-primary";
+    if (seat.isBlocked) return "bg-slate-200 border-slate-300 text-slate-500 cursor-not-allowed";
+    if (seat.occupiedShifts.length === 0) return "bg-white border-emerald-100 text-emerald-800 hover:ring-2 hover:ring-emerald-500 shadow-sm";
+    if (seat.isFullyOccupied) return "bg-rose-50 border-rose-200 text-rose-800 hover:ring-2 hover:ring-emerald-500 shadow-sm";
+    return "bg-emerald-50 border-emerald-200 text-emerald-800 hover:ring-2 hover:ring-emerald-500 shadow-sm";
   };
 
   const toggleShift = (shiftId) => {
