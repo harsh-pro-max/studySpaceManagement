@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import axiosInstance from "../utils/axiosInstance";
 import Navbar from "../components/Navbar";
+import { buildExpiryReminderMessage, buildWhatsappLink, fetchShareInfo } from "../utils/whatsappMessage";
 
 const AdminDashboard = () => {
   const [stats, setStats] = useState(null);
@@ -9,6 +10,15 @@ const AdminDashboard = () => {
   const [pendingRequests, setPendingRequests] = useState([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState("renewals");
+  const [shareInfo, setShareInfo] = useState({ libraryName: "Study Space" });
+
+  useEffect(() => {
+    const loadData = async () => {
+      const info = await fetchShareInfo();
+      setShareInfo(info);
+    };
+    loadData();
+  }, []);
 
   useEffect(() => {
     const fetchData = async () => {
@@ -23,14 +33,18 @@ const AdminDashboard = () => {
         setPendingRequests(requestsRes.data.data || []);
 
         const needRenewal = (studentsRes.data.data || [])
-          .filter((s) => s.status === "active" && s.membership?.daysLeft <= 7)
+          .filter((s) => s.status === "expired" || (s.status === "active" && s.membership?.daysLeft <= 7))
           .map((s) => ({
-            _id: s.membership._id || s._id,
+            _id: s.membership?._id || s._id,
             studentId: s._id,
             name: `${s.userId?.firstName || ""} ${s.userId?.lastName || ""}`.trim(),
             card: s.libraryCardNumber,
-            seat: s.membership.seatNumber,
-            days: s.membership.daysLeft,
+            seat: s.membership?.seatNumber,
+            days: s.membership?.daysLeft,
+            status: s.status,
+            phone: s.userId?.phone,
+            admissionDate: s.admissionDate,
+            expiryDate: s.membership?.expiryDate,
           }));
         setExpiring(needRenewal);
       } catch (err) {
@@ -163,6 +177,23 @@ const AdminDashboard = () => {
                           >
                             Renew
                           </Link>
+                          <a
+                            href={buildWhatsappLink(
+                              m.phone,
+                              buildExpiryReminderMessage({
+                                libraryName: shareInfo.libraryName,
+                                name: m.name,
+                                admissionDate: m.admissionDate,
+                                validTill: m.expiryDate,
+                              })
+                            )}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="rounded-xl bg-green-50 px-4 py-2 text-[10px] font-black uppercase tracking-widest text-green-700 shadow-sm hover:bg-green-600 hover:text-white transition-all active:scale-95"
+                            title="Send Alert via WhatsApp"
+                          >
+                            Send Alert 📲
+                          </a>
                         </div>
                       </div>
                     ))}

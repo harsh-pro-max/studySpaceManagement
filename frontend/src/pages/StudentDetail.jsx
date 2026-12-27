@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import toast from "react-hot-toast";
 import axiosInstance from "../utils/axiosInstance";
-import { fetchShareInfo, buildCredentialsMessage, buildWhatsappLink } from "../utils/whatsappMessage";
+import { fetchShareInfo, buildCredentialsMessage, buildExpiryReminderMessage, buildWhatsappLink } from "../utils/whatsappMessage";
 import Invoice from "../components/Invoice";
 import Navbar from "../components/Navbar";
 
@@ -275,6 +275,23 @@ const StudentDetail = () => {
               >
                 📲 Share via WhatsApp
               </button>
+              {(student.status === "expired" || (typeof daysLeft === "number" && daysLeft <= 7)) && (
+                <button
+                  onClick={() =>
+                    handleOpenPreview(
+                      buildExpiryReminderMessage({
+                        libraryName: shareInfo.libraryName,
+                        name: fullName,
+                        admissionDate: student.admissionDate,
+                        validTill: activeMembership?.expiryDate,
+                      })
+                    )
+                  }
+                  className="inline-flex items-center gap-2 rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-red-700"
+                >
+                  ⚠️ Send Expiry Alert
+                </button>
+              )}
               {(student.status === "active" || student.status === "expired") && (
                 <button
                   type="button"

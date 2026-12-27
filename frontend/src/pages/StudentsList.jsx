@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import toast from "react-hot-toast";
 import axiosInstance from "../utils/axiosInstance";
 import Navbar from "../components/Navbar";
+import { buildExpiryReminderMessage, buildWhatsappLink, fetchShareInfo } from "../utils/whatsappMessage";
 
 const StudentsList = () => {
   const [students, setStudents] = useState([]);
@@ -11,6 +12,15 @@ const StudentsList = () => {
   const [statusFilter, setStatusFilter] = useState("");
   const [sortBy, setSortBy] = useState("admissionDate");
   const [order, setOrder] = useState("desc");
+  const [shareInfo, setShareInfo] = useState({ libraryName: "Study Space" });
+
+  useEffect(() => {
+    const loadData = async () => {
+      const info = await fetchShareInfo();
+      setShareInfo(info);
+    };
+    loadData();
+  }, []);
 
   const fetchStudents = async () => {
     setLoading(true);
@@ -152,14 +162,14 @@ const StudentsList = () => {
             <table className="w-full">
               <thead className="bg-emerald-50/20 border-b border-emerald-50">
                 <tr>
-                  <SortHeader column="name" label="Student Name" />
-                  <th className="px-6 py-4 text-left text-[10px] font-black uppercase tracking-widest text-slate-400">Card No</th>
-                  <th className="px-6 py-4 text-left text-[10px] font-black uppercase tracking-widest text-slate-400">Contact</th>
-                  <SortHeader column="seatNumber" label="Seat" />
-                  <th className="px-6 py-4 text-left text-[10px] font-black uppercase tracking-widest text-slate-400">Shift(s)</th>
-                  <SortHeader column="daysLeft" label="Days Left" />
-                  <th className="px-6 py-4 text-left text-[10px] font-black uppercase tracking-widest text-slate-400">Account</th>
-                  <th className="px-6 py-4 text-right text-[10px] font-black uppercase tracking-widest text-slate-400">Actions</th>
+                  <th className="px-6 py-4 text-left text-sm font-bold text-slate-800">Student Name</th>
+                  <th className="px-6 py-4 text-left text-sm font-bold text-slate-800">Card No</th>
+                  <th className="px-6 py-4 text-left text-sm font-bold text-slate-800">Contact</th>
+                  <th className="px-6 py-4 text-left text-sm font-bold text-slate-800">Seat</th>
+                  <th className="px-6 py-4 text-left text-sm font-bold text-slate-800">Shift(s)</th>
+                  <th className="px-6 py-4 text-left text-sm font-bold text-slate-800">Days Left</th>
+                  <th className="px-6 py-4 text-left text-sm font-bold text-slate-800">Account</th>
+                  <th className="px-6 py-4 text-right text-sm font-bold text-slate-800">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-emerald-50/50">
@@ -181,31 +191,54 @@ const StudentsList = () => {
                   </tr>
                 ) : (
                   students.map((s) => (
-                    <tr key={s._id} className="hover:bg-emerald-50/10 transition-colors group">
+                    <tr key={s._id} className="hover:bg-slate-50 transition-colors group">
                       <td className="px-6 py-5">
                         <Link to={`/admin/students/${s._id}`} className="block">
-                          <p className="font-black text-emerald-950 uppercase tracking-tight italic group-hover:text-emerald-700 transition-colors">
+                          <p className="font-bold text-slate-800 text-sm">
                             {s.userId?.firstName} {s.userId?.lastName}
                           </p>
-                          <p className="text-[9px] font-bold text-slate-300 uppercase tracking-widest mt-0.5">Joined: {new Date(s.admissionDate).toLocaleDateString()}</p>
+                          <p className="text-xs text-slate-500 mt-0.5">Joined: {new Date(s.admissionDate).toLocaleDateString()}</p>
                         </Link>
                       </td>
-                      <td className="px-6 py-5 text-[11px] font-bold text-slate-500 uppercase tracking-tight font-mono">{s.libraryCardNumber}</td>
-                      <td className="px-6 py-5 text-[11px] font-bold text-slate-500 uppercase tracking-tight">{s.userId?.phone}</td>
+                      <td className="px-6 py-5 text-sm font-medium text-slate-700 font-mono">{s.libraryCardNumber}</td>
+                      <td className="px-6 py-5 text-sm font-medium text-slate-700">{s.userId?.phone}</td>
                       <td className="px-6 py-5">
-                         <span className="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 text-[10px] font-black uppercase italic">#{s.membership?.seatNumber ?? "-"}</span>
+                         <span className="px-3 py-1 rounded-md bg-slate-100 text-slate-800 text-sm font-bold">#{s.membership?.seatNumber ?? "-"}</span>
                       </td>
                       <td className="px-6 py-5">
                         <div className="flex flex-wrap gap-1">
                           {s.membership?.shifts?.map(shift => (
-                            <span key={shift} className="px-2 py-0.5 rounded-md bg-slate-50 text-slate-500 text-[8px] font-black uppercase tracking-widest">{shift}</span>
+                            <span key={shift} className="px-2 py-1 rounded-md bg-slate-100 text-slate-700 text-xs font-medium">{shift}</span>
                           )) || "-"}
                         </div>
                       </td>
-                      <td className={`px-6 py-5 text-[11px] font-black uppercase tracking-widest ${daysLeftColor(s.membership?.daysLeft)}`}>
-                        {s.membership?.daysLeft !== null && s.membership?.daysLeft !== undefined
-                          ? `${s.membership.daysLeft}D`
-                          : "-"}
+                      <td className={`px-6 py-5 text-sm font-semibold text-slate-800 ${daysLeftColor(s.membership?.daysLeft)}`}>
+                        <div className="flex items-center gap-3">
+                          <span>
+                            {s.membership?.daysLeft !== null && s.membership?.daysLeft !== undefined
+                              ? `${s.membership.daysLeft}D`
+                              : "-"}
+                          </span>
+                          {(s.status === "expired" || (s.membership?.daysLeft !== null && s.membership?.daysLeft <= 7)) && (
+                            <a
+                              href={buildWhatsappLink(
+                                s.userId?.phone,
+                                buildExpiryReminderMessage({
+                                  libraryName: shareInfo.libraryName,
+                                  name: `${s.userId?.firstName || ""} ${s.userId?.lastName || ""}`.trim(),
+                                  admissionDate: s.admissionDate,
+                                  validTill: s.membership?.expiryDate,
+                                })
+                              )}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="px-3 py-1 text-xs font-bold text-white bg-emerald-600 rounded-md hover:bg-emerald-700 transition-all shadow-sm"
+                              title="Send Expiry Reminder via WhatsApp"
+                            >
+                              Send Alert
+                            </a>
+                          )}
+                        </div>
                       </td>
                       <td className="px-6 py-5">
                         <select

@@ -86,6 +86,29 @@ export const buildCredentialsMessage = ({
   return lines.join("\n").trim();
 };
 
+// Builds an expiry reminder message
+export const buildExpiryReminderMessage = ({
+  libraryName = "Study Space",
+  name,
+  admissionDate,
+  validTill,
+}) => {
+  const lines = [
+    `⚠️ *Membership Expiry Alert*`,
+    `📚 *${libraryName}*`,
+    "",
+    `Hello *${name}*,`,
+    `We noticed that your library membership is *expiring soon/already expired*.`,
+    "",
+    `📅 *Join Date:* *${new Date(admissionDate).toLocaleDateString("en-IN")}*`,
+    `❌ *Expiry Date:* *${new Date(validTill).toLocaleDateString("en-IN")}*`,
+    "",
+    `Kindly renew your membership to continue library access.`,
+    "Thank you!"
+  ];
+  return lines.join("\n").trim();
+};
+
 // api.whatsapp.com/send handles emoji and line breaks more reliably than wa.me on desktop
 export const buildWhatsappLink = (phone, message) =>
   `https://api.whatsapp.com/send?phone=91${phone}&text=${encodeURIComponent(message)}`;

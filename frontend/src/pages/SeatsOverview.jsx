@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import toast from "react-hot-toast";
 import axiosInstance from "../utils/axiosInstance";
 import Navbar from "../components/Navbar";
@@ -155,32 +156,32 @@ const SeatsOverview = () => {
           <select
             value={shiftFilter}
             onChange={(e) => setShiftFilter(e.target.value)}
-            className="rounded-2xl bg-white border border-emerald-100/50 px-5 py-3 text-[10px] font-black uppercase tracking-widest text-emerald-950 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 cursor-pointer shadow-sm"
+            className="rounded-lg bg-white border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer shadow-sm"
           >
             <option value="">ALL SHIFTS</option>
             {shifts.map((s) => (
               <option key={s._id} value={s._id}>
-                {s.name.toUpperCase()}
+                {s.name}
               </option>
             ))}
           </select>
-          <label className="flex items-center gap-3 text-[10px] font-black text-slate-600 uppercase tracking-widest cursor-pointer">
+          <label className="flex items-center gap-2 text-sm font-medium text-slate-700 cursor-pointer">
             <input
               type="checkbox"
               checked={onlyAvailable}
               onChange={(e) => setOnlyAvailable(e.target.checked)}
-              className="w-5 h-5 rounded border-emerald-200 text-emerald-800 focus:ring-emerald-500"
+              className="w-4 h-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
             />
-            SHOW FULLY AVAILABLE ONLY
+            Show fully available seats only
           </label>
         </div>
 
         {/* Legend */}
-        <div className="mb-6 flex gap-4 text-[9px] font-black text-slate-400 uppercase tracking-widest">
-            <span className="flex items-center gap-2"><span className="h-3 w-3 rounded-md bg-white border border-emerald-100"></span>Free</span>
-            <span className="flex items-center gap-2"><span className="h-3 w-3 rounded-md bg-amber-100 border border-amber-300"></span>Expiring Soon</span>
-            <span className="flex items-center gap-2"><span className="h-3 w-3 rounded-md bg-rose-50 border border-rose-200"></span>Booked</span>
-            <span className="flex items-center gap-2"><span className="h-3 w-3 rounded-md bg-slate-200 border border-slate-300"></span>Blocked</span>
+        <div className="mb-6 flex gap-6 text-sm font-medium text-slate-600">
+            <span className="flex items-center gap-2"><span className="h-4 w-4 rounded bg-white border border-slate-300"></span>Free</span>
+            <span className="flex items-center gap-2"><span className="h-4 w-4 rounded bg-amber-100 border border-amber-300"></span>Expiring Soon</span>
+            <span className="flex items-center gap-2"><span className="h-4 w-4 rounded bg-rose-100 border border-rose-300"></span>Fully Booked</span>
+            <span className="flex items-center gap-2"><span className="h-4 w-4 rounded bg-slate-200 border border-slate-400"></span>Blocked</span>
         </div>
 
         {/* Seat info panel — opens when a seat is clicked */}
@@ -219,9 +220,9 @@ const SeatsOverview = () => {
 
         {/* Seat grid */}
         {loading ? (
-          <div className="py-20 text-center text-[10px] font-black text-slate-400 uppercase tracking-widest italic animate-pulse">Syncing seat data...</div>
+          <div className="py-20 text-center text-sm font-medium text-slate-500 animate-pulse">Syncing seat data...</div>
         ) : seats.length === 0 ? (
-          <div className="py-20 text-center text-[10px] font-black text-slate-400 uppercase tracking-widest italic">No seats match criteria.</div>
+          <div className="py-20 text-center text-sm font-medium text-slate-500">No seats match criteria.</div>
         ) : (
           <div className="grid grid-cols-4 gap-4 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-10">
             {seats.map((seat) => (
@@ -231,12 +232,12 @@ const SeatsOverview = () => {
                 title={
                   seat.occupiedShifts.map((o) => `${o.shiftName}: ${o.studentName}`).join("\n") || "Available"
                 }
-                className={`flex flex-col items-center justify-center rounded-2xl border p-4 transition-all hover:-translate-y-1 hover:shadow-lg active:scale-95 ${
+                className={`flex flex-col items-center justify-center rounded-lg border p-4 transition-all hover:-translate-y-1 hover:shadow-md active:scale-95 ${
                   selectedSeat?.seatNumber === seat.seatNumber ? "ring-2 ring-emerald-500" : ""
                 } ${seatColor(seat)}`}
               >
-                <span className="text-base font-black italic">#{seat.seatNumber}</span>
-                <span className="text-[8px] font-black uppercase tracking-widest mt-1 opacity-70">
+                <span className="text-lg font-bold text-slate-800">#{seat.seatNumber}</span>
+                <span className="text-xs font-medium text-slate-500 mt-1">
                   {seat.occupiedShifts.length > 0 ? `${seat.occupiedShifts.length} BOOKED` : "FREE"}
                 </span>
               </button>
